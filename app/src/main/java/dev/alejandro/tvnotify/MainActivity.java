@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -13,12 +14,23 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Enumeration;
+
 public class MainActivity extends Activity {
+    private static final String TAG = "TVNotify";
     private TextView mPermStatusView;
 
     @Override // android.app.Activity
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        try {
+            LanService.start(this);
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot start LanService (" + e.getMessage() + ")");
+        }
         float f = getResources().getDisplayMetrics().density;
         FrameLayout frameLayout = new FrameLayout(this);
         frameLayout.setBackgroundColor(-15986662);
@@ -86,6 +98,18 @@ public class MainActivity extends Activity {
         gradientDrawable2.setStroke(dp(f, 1.0f), 654311423);
         textView5.setBackground(gradientDrawable2);
         linearLayout2.addView(textView5);
+        TextView textViewLan = new TextView(this);
+        String lanAddress = findLanAddress();
+        if (lanAddress == null) {
+            textViewLan.setText(getString(R.string.main_lan_unavailable));
+        } else {
+            textViewLan.setText(getString(R.string.main_lan_endpoint, lanAddress));
+        }
+        textViewLan.setTextSize(2, 14.0f);
+        textViewLan.setTextColor(NotificationPayload.COLOR_INFO);
+        textViewLan.setTypeface(Typeface.MONOSPACE);
+        textViewLan.setPadding(0, dp(f, 12.0f), 0, 0);
+        linearLayout2.addView(textViewLan);
         TextView textView6 = new TextView(this);
         this.mPermStatusView = textView6;
         textView6.setTextSize(2, 13.0f);
@@ -161,5 +185,27 @@ public class MainActivity extends Activity {
 
     private int dp(float f, float f2) {
         return Math.round(f2 * f);
+    }
+
+    private static String findLanAddress() {
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                NetworkInterface networkInterface = interfaces.nextElement();
+                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
+                    continue;
+                }
+                Enumeration<InetAddress> addresses = networkInterface.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+                    if (address instanceof Inet4Address && !address.isLoopbackAddress()) {
+                        return address.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot resolve LAN address (" + e.getMessage() + ")");
+        }
+        return null;
     }
 }

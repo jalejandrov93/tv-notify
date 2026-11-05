@@ -2,10 +2,16 @@
 <resources>
     <string name="app_name">TV Notify</string>
     <string name="default_title">Aviso</string>
+    <string name="lan_channel_description">Receives notifications over the local network</string>
+    <string name="lan_channel_name">LAN listener</string>
+    <string name="lan_notification_text">Listening on port 8765</string>
+    <string name="lan_notification_title">TV Notify</string>
     <string name="main_adb_command">adb shell am broadcast -n dev.alejandro.tvnotify/.NotifyReceiver -a dev.alejandro.tvnotify.NOTIFY --es title Título --es text Mensaje --es level ok</string>
     <string name="main_adb_label">Comando de activación:</string>
     <string name="main_btn_test">Probar aviso</string>
     <string name="main_desc">Muestra avisos emergentes translúcidos sobre cualquier pantalla de TV mediante comandos adb desde tu ordenador.</string>
+    <string name="main_lan_endpoint">LAN: http://%1$s:8765/notify</string>
+    <string name="main_lan_unavailable">LAN: unavailable</string>
     <string name="main_subtitle">Micro-app de avisos para Android TV estilo Apple Glass</string>
     <string name="main_title">TV Notify</string>
     <string name="perm_granted">Superposición de pantalla: Concedida</string>

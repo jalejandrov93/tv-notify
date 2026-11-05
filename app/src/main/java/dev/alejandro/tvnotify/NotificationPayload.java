@@ -122,13 +122,17 @@ public final class NotificationPayload {
         return COLOR_WARN;
     }
 
+    public static NotificationPayload fromFields(String str, String str2, String str3, Integer num, String str4) {
+        return new NotificationPayload(str, str2, str3, num == null ? DEFAULT_SECONDS : num.intValue(), str4);
+    }
+
     public static NotificationPayload fromIntent(Intent intent) {
         if (intent == null) {
-            return new NotificationPayload(null, null, null, 6, null);
+            return fromFields(null, null, null, null, null);
         }
         Bundle extras = intent.getExtras();
         if (extras == null) {
-            return new NotificationPayload(null, null, null, 6, null);
+            return fromFields(null, null, null, null, null);
         }
         String stringExtra = getStringExtra(extras, "title", "android.intent.extra.TITLE");
         String stringExtra2 = getStringExtra(extras, "text", "message", "android.intent.extra.TEXT");
@@ -153,7 +157,7 @@ public final class NotificationPayload {
             }
         } catch (NumberFormatException unused) {
         }
-        return new NotificationPayload(stringExtra, stringExtra2, stringExtra3, iIntValue, stringExtra4);
+        return fromFields(stringExtra, stringExtra2, stringExtra3, iIntValue, stringExtra4);
     }
 
     private static String getStringExtra(Bundle bundle, String... strArr) {
