@@ -1,7 +1,6 @@
 package dev.alejandro.tvnotify;
 
 import android.app.Activity;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,11 +18,13 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.util.Enumeration;
 
+/** The app's one screen, in the Nothing style: a Doto title, data rows with mono labels, one pill button. */
 public class MainActivity extends Activity {
     private static final String TAG = "TVNotify";
     private TextView mPermStatusView;
+    private float mDensity;
 
-    @Override // android.app.Activity
+    @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         try {
@@ -31,160 +32,135 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Log.w(TAG, "Cannot start LanService (" + e.getMessage() + ")");
         }
-        float f = getResources().getDisplayMetrics().density;
-        FrameLayout frameLayout = new FrameLayout(this);
-        frameLayout.setBackgroundColor(-15986662);
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.setFillViewport(true);
-        frameLayout.addView(scrollView, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        linearLayout.setGravity(1);
-        int iDp = dp(f, 48.0f);
-        int iDp2 = dp(f, 36.0f);
-        linearLayout.setPadding(iDp, iDp2, iDp, iDp2);
-        scrollView.addView(linearLayout, new FrameLayout.LayoutParams(dp(f, 680.0f), -2, 17));
-        TextView textView = new TextView(this);
-        textView.setText(getString(R.string.main_title));
-        textView.setTextSize(2, 30.0f);
-        textView.setTextColor(-1);
-        textView.setTypeface(Typeface.create("sans-serif-medium", 0));
-        textView.setGravity(1);
-        linearLayout.addView(textView);
-        TextView textView2 = new TextView(this);
-        textView2.setText(getString(R.string.main_subtitle));
-        textView2.setTextSize(2, 15.0f);
-        textView2.setTextColor(-1711276033);
-        textView2.setTypeface(Typeface.create("sans-serif", 0));
-        textView2.setGravity(1);
-        textView2.setPadding(0, dp(f, 4.0f), 0, dp(f, 20.0f));
-        linearLayout.addView(textView2);
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(1);
-        linearLayout2.setPadding(dp(f, 24.0f), dp(f, 20.0f), dp(f, 24.0f), dp(f, 20.0f));
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setShape(0);
-        gradientDrawable.setCornerRadius(dp(f, 20.0f));
-        gradientDrawable.setColor(452984831);
-        gradientDrawable.setStroke(dp(f, 1.0f), 872415231);
-        linearLayout2.setBackground(gradientDrawable);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
-        layoutParams.bottomMargin = dp(f, 24.0f);
-        linearLayout.addView(linearLayout2, layoutParams);
-        TextView textView3 = new TextView(this);
-        textView3.setText(getString(R.string.main_desc));
-        textView3.setTextSize(2, 15.0f);
-        textView3.setTextColor(-855638017);
-        textView3.setLineSpacing(dp(f, 3.0f), 1.0f);
-        textView3.setPadding(0, 0, 0, dp(f, 16.0f));
-        linearLayout2.addView(textView3);
-        TextView textView4 = new TextView(this);
-        textView4.setText(getString(R.string.main_adb_label));
-        textView4.setTextSize(2, 13.0f);
-        textView4.setTextColor(-2130706433);
-        textView4.setTypeface(Typeface.DEFAULT_BOLD);
-        textView4.setPadding(0, 0, 0, dp(f, 6.0f));
-        linearLayout2.addView(textView4);
-        TextView textView5 = new TextView(this);
-        textView5.setText(getString(R.string.main_adb_command));
-        textView5.setTextSize(2, 13.0f);
-        textView5.setTextColor(NotificationPayload.COLOR_OK);
-        textView5.setTypeface(Typeface.MONOSPACE);
-        textView5.setPadding(dp(f, 14.0f), dp(f, 10.0f), dp(f, 14.0f), dp(f, 10.0f));
-        GradientDrawable gradientDrawable2 = new GradientDrawable();
-        gradientDrawable2.setShape(0);
-        gradientDrawable2.setCornerRadius(dp(f, 10.0f));
-        gradientDrawable2.setColor(1291845632);
-        gradientDrawable2.setStroke(dp(f, 1.0f), 654311423);
-        textView5.setBackground(gradientDrawable2);
-        linearLayout2.addView(textView5);
-        TextView textViewLan = new TextView(this);
-        String lanAddress = findLanAddress();
-        if (lanAddress == null) {
-            textViewLan.setText(getString(R.string.main_lan_unavailable));
-        } else {
-            textViewLan.setText(getString(R.string.main_lan_endpoint, lanAddress));
-        }
-        textViewLan.setTextSize(2, 14.0f);
-        textViewLan.setTextColor(NotificationPayload.COLOR_INFO);
-        textViewLan.setTypeface(Typeface.MONOSPACE);
-        textViewLan.setPadding(0, dp(f, 12.0f), 0, 0);
-        linearLayout2.addView(textViewLan);
-        TextView textView6 = new TextView(this);
-        this.mPermStatusView = textView6;
-        textView6.setTextSize(2, 13.0f);
-        this.mPermStatusView.setPadding(0, dp(f, 14.0f), 0, 0);
-        linearLayout2.addView(this.mPermStatusView);
+        mDensity = getResources().getDisplayMetrics().density;
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Nothing.BLACK);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(96), dp(40), dp(96), dp(40));
+        scroll.addView(page, new FrameLayout.LayoutParams(dp(900), -2));
+
+        // Primary: the name, in dot-matrix. Tertiary: what it is, as a mono label above it.
+        TextView kind = new TextView(this);
+        Nothing.label(kind, 12f);
+        kind.setText(getString(R.string.main_subtitle));
+        page.addView(kind);
+        TextView title = new TextView(this);
+        title.setTypeface(Nothing.doto(this));
+        Nothing.weight(title, 700);
+        title.setTextSize(2, 64f);
+        title.setTextColor(Nothing.DISPLAY);
+        title.setLetterSpacing(-0.03f);
+        title.setIncludeFontPadding(false);
+        title.setPadding(0, dp(8), 0, dp(28));
+        title.setText(getString(R.string.main_title));
+        page.addView(title);
+
+        // Secondary: the three facts a user needs, as label / value rows.
+        String lan = findLanAddress();
+        addRow(page, R.string.label_lan, lan == null ? getString(R.string.main_lan_unavailable) : getString(R.string.main_lan_endpoint, lan), Nothing.TEXT_PRIMARY);
+        addRow(page, R.string.label_adb, getString(R.string.main_adb_command), Nothing.TEXT_SECONDARY);
+        mPermStatusView = addRow(page, R.string.label_overlay, "", Nothing.TEXT_PRIMARY);
+
         final Button button = new Button(this);
         button.setText(getString(R.string.main_btn_test));
-        button.setTextSize(2, 16.0f);
-        button.setTextColor(-1);
-        button.setTypeface(Typeface.create("sans-serif-medium", 0));
+        button.setTypeface(Nothing.mono(this, true));
+        button.setAllCaps(true);
+        button.setLetterSpacing(0.08f);
+        button.setTextSize(2, 14f);
+        button.setStateListAnimator(null);
         button.setFocusable(true);
         button.setFocusableInTouchMode(true);
-        final GradientDrawable gradientDrawable3 = new GradientDrawable();
-        gradientDrawable3.setShape(0);
-        gradientDrawable3.setCornerRadius(dp(f, 16.0f));
-        gradientDrawable3.setColor(856327423);
-        gradientDrawable3.setStroke(dp(f, 1.5f), NotificationPayload.COLOR_INFO);
-        final GradientDrawable gradientDrawable4 = new GradientDrawable();
-        gradientDrawable4.setShape(0);
-        gradientDrawable4.setCornerRadius(dp(f, 16.0f));
-        gradientDrawable4.setColor(NotificationPayload.COLOR_INFO);
-        gradientDrawable4.setStroke(dp(f, 2.0f), -1);
-        button.setBackground(gradientDrawable3);
-        button.setPadding(dp(f, 32.0f), dp(f, 12.0f), dp(f, 32.0f), dp(f, 12.0f));
+        final GradientDrawable idle = pill(Nothing.BLACK, Nothing.TEXT_DISABLED);
+        final GradientDrawable focused = pill(Nothing.DISPLAY, Nothing.DISPLAY);
+        button.setBackground(idle);
+        button.setTextColor(Nothing.DISPLAY);
+        button.setPadding(dp(40), dp(14), dp(40), dp(14));
+        // Focus inverts the button (white fill, black ink): no glow, no scale.
         button.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override // android.view.View.OnFocusChangeListener
-            public void onFocusChange(View view, boolean z) {
-                if (z) {
-                    button.setBackground(gradientDrawable4);
-                    button.animate().scaleX(1.06f).scaleY(1.06f).setDuration(150L).start();
-                } else {
-                    button.setBackground(gradientDrawable3);
-                    button.animate().scaleX(1.0f).scaleY(1.0f).setDuration(150L).start();
-                }
+            @Override
+            public void onFocusChange(View view, boolean hasFocus) {
+                button.setBackground(hasFocus ? focused : idle);
+                button.setTextColor(hasFocus ? Nothing.BLACK : Nothing.DISPLAY);
             }
         });
         button.setOnClickListener(new View.OnClickListener() {
-            @Override // android.view.View.OnClickListener
+            @Override
             public void onClick(View view) {
-                BannerManager.getInstance(MainActivity.this).showBanner(new NotificationPayload(MainActivity.this.getString(R.string.test_banner_title), MainActivity.this.getString(R.string.test_banner_text), "ok", 6, "TV Notify"), null);
+                BannerManager.getInstance(MainActivity.this).showBanner(new NotificationPayload(
+                        getString(R.string.test_banner_title), getString(R.string.test_banner_text), "ok", 6, "TV Notify"), null);
             }
         });
-        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-2, -2);
-        layoutParams2.gravity = 1;
-        linearLayout.addView(button, layoutParams2);
-        setContentView(frameLayout);
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
+        buttonParams.topMargin = dp(36);
+        page.addView(button, buttonParams);
+
+        setContentView(root);
         button.post(new Runnable() {
-            @Override // java.lang.Runnable
+            @Override
             public void run() {
                 button.requestFocus();
             }
         });
     }
 
-    @Override // android.app.Activity
+    @Override
     protected void onResume() {
         super.onResume();
         updatePermissionStatus();
     }
 
+    /** One data row: a mono label on the left, the value on the right, a hairline underneath. Returns the value view. */
+    private TextView addRow(LinearLayout page, int label, String value, int color) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(14), 0, dp(14));
+        TextView name = new TextView(this);
+        Nothing.label(name, 12f);
+        name.setText(getString(label));
+        row.addView(name, new LinearLayout.LayoutParams(dp(200), -2));
+        TextView data = new TextView(this);
+        data.setTypeface(Nothing.mono(this, false));
+        data.setTextSize(2, 14f);
+        data.setTextColor(color);
+        data.setIncludeFontPadding(false);
+        data.setLineSpacing(dp(3), 1f);
+        data.setText(value);
+        row.addView(data, new LinearLayout.LayoutParams(0, -2, 1f));
+        page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        View line = new View(this);
+        line.setBackgroundColor(Nothing.BORDER);
+        page.addView(line, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
+        return data;
+    }
+
+    private GradientDrawable pill(int fill, int stroke) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setCornerRadius(dp(999));
+        drawable.setColor(fill);
+        drawable.setStroke(Math.max(1, dp(1)), stroke);
+        return drawable;
+    }
+
     private void updatePermissionStatus() {
-        if (this.mPermStatusView == null) {
+        if (mPermStatusView == null) {
             return;
         }
         if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
-            this.mPermStatusView.setText("● " + getString(R.string.perm_granted));
-            this.mPermStatusView.setTextColor(NotificationPayload.COLOR_OK);
+            mPermStatusView.setText(getString(R.string.perm_granted));
+            mPermStatusView.setTextColor(NotificationPayload.COLOR_OK);
             return;
         }
-        this.mPermStatusView.setText("▲ " + getString(R.string.perm_missing));
-        this.mPermStatusView.setTextColor(NotificationPayload.COLOR_WARN);
+        mPermStatusView.setText(getString(R.string.perm_missing));
+        mPermStatusView.setTextColor(NotificationPayload.COLOR_WARN);
     }
 
-    private int dp(float f, float f2) {
-        return Math.round(f2 * f);
+    private int dp(float value) {
+        return Math.round(value * mDensity);
     }
 
     private static String findLanAddress() {

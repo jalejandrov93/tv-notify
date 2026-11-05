@@ -7,15 +7,16 @@
     <string name="lan_notification_text">Listening on port 8765</string>
     <string name="lan_notification_title">TV Notify</string>
     <string name="main_adb_command">adb shell am broadcast -n dev.alejandro.tvnotify/.NotifyReceiver -a dev.alejandro.tvnotify.NOTIFY --es title Título --es text Mensaje --es level ok</string>
-    <string name="main_adb_label">Comando de activación:</string>
     <string name="main_btn_test">Probar aviso</string>
-    <string name="main_desc">Muestra avisos emergentes translúcidos sobre cualquier pantalla de TV mediante comandos adb desde tu ordenador.</string>
-    <string name="main_lan_endpoint">LAN: http://%1$s:8765/notify</string>
-    <string name="main_lan_unavailable">LAN: unavailable</string>
-    <string name="main_subtitle">Micro-app de avisos para Android TV estilo Apple Glass</string>
+    <string name="main_lan_endpoint">http://%1$s:8765/notify</string>
+    <string name="main_lan_unavailable">sin red</string>
+    <string name="main_subtitle">Avisos para Android TV</string>
     <string name="main_title">TV Notify</string>
-    <string name="perm_granted">Superposición de pantalla: Concedida</string>
-    <string name="perm_missing">Permiso de superposición no otorgado.\nEjecuta en tu PC:\nadb shell appops set dev.alejandro.tvnotify SYSTEM_ALERT_WINDOW allow</string>
-    <string name="test_banner_text">El aviso estilo cristal funciona correctamente en Android TV.</string>
+    <string name="perm_granted">concedida</string>
+    <string name="perm_missing">falta · adb shell appops set dev.alejandro.tvnotify SYSTEM_ALERT_WINDOW allow</string>
+    <string name="test_banner_text">El aviso funciona correctamente en Android TV.</string>
     <string name="test_banner_title">Prueba de TV Notify</string>
+    <string name="label_lan">LAN</string>
+    <string name="label_adb">ADB</string>
+    <string name="label_overlay">Superposición</string>
 </resources>

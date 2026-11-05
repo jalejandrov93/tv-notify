@@ -4,10 +4,10 @@ import android.content.Intent;
 import android.os.Bundle;
 
 public final class NotificationPayload {
-    public static final int COLOR_ERROR = -47814;
-    public static final int COLOR_INFO = -16087809;
-    public static final int COLOR_OK = -13577896;
-    public static final int COLOR_WARN = -24822;
+    public static final int COLOR_ERROR = 0xFFD71921;
+    public static final int COLOR_INFO = 0xFFE8E8E8;
+    public static final int COLOR_OK = 0xFF4A9E5C;
+    public static final int COLOR_WARN = 0xFFD4A843;
     public static final String DEFAULT_LEVEL = "info";
     public static final int DEFAULT_SECONDS = 6;
     public static final String DEFAULT_TITLE = "Aviso";
