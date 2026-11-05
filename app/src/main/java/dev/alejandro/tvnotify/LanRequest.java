@@ -17,6 +17,8 @@ public final class LanRequest {
     private static final String BODY_BAD_JSON = "{\"ok\":false,\"error\":\"bad json\"}";
     private static final String BODY_NOT_FOUND = "{\"ok\":false,\"error\":\"not found\"}";
     private static final String BODY_OK = "{\"ok\":true}";
+    // Lets a client that scans the subnet tell this app from any other web server on the same port.
+    private static final String BODY_HEALTH = "{\"ok\":true,\"app\":\"tvnotify\"}";
     private static final String BODY_TEXT_REQUIRED = "{\"ok\":false,\"error\":\"text required\"}";
     private static final String BODY_TOO_LARGE = "{\"ok\":false,\"error\":\"too large\"}";
 
@@ -31,7 +33,7 @@ public final class LanRequest {
         }
         String requestBody = body == null ? "" : body;
         if ("GET".equals(method) && PATH_HEALTH.equals(requestPath)) {
-            return new Result(200, BODY_OK, null, null, null, null, null);
+            return new Result(200, BODY_HEALTH, null, null, null, null, null);
         }
         if (!"POST".equals(method) || !PATH_NOTIFY.equals(requestPath)) {
             return new Result(404, BODY_NOT_FOUND, null, null, null, null, null);

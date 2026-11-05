@@ -91,7 +91,7 @@ public class LanRequestTest {
         LanRequest.Result result = LanRequest.handle("GET", "/health", "");
 
         assertEquals(200, result.getStatus());
-        assertEquals("{\"ok\":true}", result.getBody());
+        assertEquals("{\"ok\":true,\"app\":\"tvnotify\"}", result.getBody());
         assertNull(result.toPayload());
     }
 
