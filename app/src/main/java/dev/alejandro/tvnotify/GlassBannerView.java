@@ -1,5 +1,7 @@
 package dev.alejandro.tvnotify;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -26,6 +28,11 @@ import android.widget.TextView;
  * The name is kept from the first version so BannerManager does not change.
  */
 public class GlassBannerView extends FrameLayout {
+    private static final long ENTER_MS = 520L;
+    private static final long EXIT_MS = 340L;
+    private static final float CAPSULE_X = 0.55f; // width of the capsule the tab grows from
+    private static final float CAPSULE_Y = 0.2f; // height of that capsule
+    private static final float SLIDE_DP = 36f; // how far above its place the tab starts and ends
     private static final float FLARE_DP = 20f;
     private static final float CORNER_DP = 24f;
 
@@ -44,6 +51,8 @@ public class GlassBannerView extends FrameLayout {
     private PathMeasure mBorderMeasure;
     private float mProgress = 1f;
     private ValueAnimator mCountdown;
+    private ValueAnimator mMotion; // the enter or exit spring, one at a time
+    private Runnable mOnExpired;
     private NotificationPayload mPayload;
 
     public GlassBannerView(Context context) {
@@ -64,7 +73,7 @@ public class GlassBannerView extends FrameLayout {
 
         mProgressPaint.setStyle(Paint.Style.STROKE);
         mProgressPaint.setStrokeWidth(Math.max(1f, dp(2)));
-        mProgressPaint.setStrokeCap(Paint.Cap.ROUND);
+        mProgressPaint.setStrokeCap(Paint.Cap.BUTT); // a round cap would leave a dot after the border has run out
         mProgressPaint.setStrokeJoin(Paint.Join.ROUND);
         mProgressPaint.setColor(Nothing.DISPLAY);
 
@@ -153,24 +162,74 @@ public class GlassBannerView extends FrameLayout {
         startCountdown(payload.getSeconds());
     }
 
-    /** Opacity only: elements fade, they do not slide or scale. */
+    /** Called once when the countdown reaches the end, so the banner closes exactly when its border runs out. */
+    public void setOnExpired(Runnable onExpired) {
+        mOnExpired = onExpired;
+    }
+
+    /**
+     * Drop-down: the tab slides out of the top edge, grows from a small capsule (scale Y from the top, scale X from
+     * the centre) and fades in, settling with a slight elastic bounce. The countdown starts with it.
+     */
     public void startEntranceAnimation() {
-        setAlpha(0f);
-        animate().alpha(1f).setDuration(200L).setInterpolator(new LinearInterpolator()).start();
+        applyMotion(0f, 0f);
+        runMotion(ENTER_MS, 0.7f, 13f, false, null);
         if (mPayload != null) {
             startCountdown(mPayload.getSeconds());
         }
     }
 
+    /** Retraction: a spring contracts the tab toward its centre, it slides back up into the top edge and fades out. */
     public void startExitAnimation(final Runnable end) {
-        animate().alpha(0f).setDuration(200L).setInterpolator(new LinearInterpolator()).withEndAction(new Runnable() {
+        if (mCountdown != null) {
+            mCountdown.cancel();
+        }
+        runMotion(EXIT_MS, 0.85f, 12f, true, end);
+    }
+
+    /** 0 = hidden capsule at the top edge, 1 = resting tab; [fade] is the linear 0..1 opacity. */
+    private void applyMotion(float spring, float fade) {
+        setScaleX(CAPSULE_X + (1f - CAPSULE_X) * spring);
+        setScaleY(CAPSULE_Y + (1f - CAPSULE_Y) * spring);
+        setTranslationY(-dp(SLIDE_DP) * (1f - spring));
+        setAlpha(Math.max(0f, Math.min(1f, fade)));
+    }
+
+    private void runMotion(long duration, final float zeta, final float omega, final boolean leaving, final Runnable end) {
+        if (mMotion != null) {
+            mMotion.cancel();
+        }
+        mMotion = ValueAnimator.ofFloat(0f, 1f);
+        mMotion.setDuration(duration);
+        mMotion.setInterpolator(new LinearInterpolator());
+        mMotion.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
-            public void run() {
-                if (end != null) {
+            public void onAnimationUpdate(ValueAnimator animation) {
+                float t = (Float) animation.getAnimatedValue();
+                float spring = Spring.value(t, zeta, omega);
+                if (leaving) {
+                    applyMotion(1f - spring, 1f - t);
+                } else {
+                    applyMotion(spring, t * 2.5f);
+                }
+            }
+        });
+        mMotion.addListener(new AnimatorListenerAdapter() {
+            private boolean mCanceled;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                mCanceled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (!mCanceled && end != null) {
                     end.run();
                 }
             }
-        }).start();
+        });
+        mMotion.start();
     }
 
     private void startCountdown(int seconds) {
@@ -187,6 +246,21 @@ public class GlassBannerView extends FrameLayout {
                 invalidate();
             }
         });
+        mCountdown.addListener(new AnimatorListenerAdapter() {
+            private boolean mCanceled;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                mCanceled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (!mCanceled && mOnExpired != null) {
+                    mOnExpired.run();
+                }
+            }
+        });
         mCountdown.start();
     }
 
@@ -194,6 +268,9 @@ public class GlassBannerView extends FrameLayout {
     protected void onDetachedFromWindow() {
         if (mCountdown != null) {
             mCountdown.cancel();
+        }
+        if (mMotion != null) {
+            mMotion.cancel();
         }
         super.onDetachedFromWindow();
     }
@@ -204,6 +281,8 @@ public class GlassBannerView extends FrameLayout {
         if (w <= 0 || h <= 0) {
             return;
         }
+        setPivotX(w / 2f); // scale X from the centre, scale Y from the top edge
+        setPivotY(0f);
         buildOutline(mBodyPath, w, h, true);
         buildOutline(mBorderPath, w, h, false);
         mBorderMeasure = new PathMeasure(mBorderPath, false);
@@ -249,7 +328,7 @@ public class GlassBannerView extends FrameLayout {
             return;
         }
         float[] range = BorderProgress.litRange(length, mProgress);
-        if (range[1] - range[0] <= 0f) {
+        if (range[1] - range[0] < mDensity) {
             return;
         }
         mProgressPath.reset();

@@ -83,6 +83,12 @@ public class BannerManager {
             GlassBannerView glassBannerView2 = new GlassBannerView(this.mContext);
             this.mCurrentBannerView = glassBannerView2;
             glassBannerView2.bindPayload(notificationPayload);
+            glassBannerView2.setOnExpired(new Runnable() { // the border running out closes it, no second timer to drift from
+                @Override
+                public void run() {
+                    BannerManager.this.dismissCurrentBanner();
+                }
+            });
             try {
                 this.mWindowManager.addView(this.mCurrentBannerView, createLayoutParams());
                 this.mCurrentBannerView.startEntranceAnimation();
