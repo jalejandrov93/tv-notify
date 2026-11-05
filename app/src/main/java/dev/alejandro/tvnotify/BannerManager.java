@@ -147,7 +147,7 @@ public class BannerManager {
         WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams(-2, -2, Build.VERSION.SDK_INT >= 26 ? 2038 : 2003, 16777240, -3);
         layoutParams.gravity = 49;
         layoutParams.x = 0;
-        layoutParams.y = Math.round(this.mContext.getResources().getDisplayMetrics().density * 20.0f);
+        layoutParams.y = 0; // the eyebrow hangs from the top edge of the screen
         return layoutParams;
     }
 }
