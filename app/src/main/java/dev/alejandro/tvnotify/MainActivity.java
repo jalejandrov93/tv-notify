@@ -1,16 +1,13 @@
 package dev.alejandro.tvnotify;
 
 import android.app.Activity;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Log;
-import android.view.View;
-import android.widget.Button;
+import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.net.Inet4Address;
@@ -18,10 +15,13 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.util.Enumeration;
 
-/** The app's one screen, in the Nothing style: a Doto title, data rows with mono labels, one pill button. */
+/** The app's one screen: its state on the left, four sample banners to try with the remote on the right. */
 public class MainActivity extends Activity {
     private static final String TAG = "TVNotify";
-    private TextView mPermStatusView;
+    private TextView mStateView;
+    private TextView mLanView;
+    private TextView mHelpView;
+    private DotGridView mGrid;
     private float mDensity;
 
     @Override
@@ -35,128 +35,97 @@ public class MainActivity extends Activity {
         mDensity = getResources().getDisplayMetrics().density;
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Nothing.BLACK);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        mGrid = new DotGridView(this);
+        root.addView(mGrid, new FrameLayout.LayoutParams(-1, -1));
+
         LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(96), dp(40), dp(96), dp(40));
-        scroll.addView(page, new FrameLayout.LayoutParams(dp(900), -2));
+        page.setOrientation(LinearLayout.HORIZONTAL);
+        page.setGravity(Gravity.CENTER_VERTICAL);
+        page.setPadding(dp(58), dp(150), dp(58), dp(36)); // the top stays free for the sample banner
+        page.setClipChildren(false); // the focused row grows past its bounds
+        page.setClipToPadding(false);
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 
-        // Primary: the name, in dot-matrix. Tertiary: what it is, as a mono label above it.
-        TextView kind = new TextView(this);
-        Nothing.label(kind, 12f);
-        kind.setText(getString(R.string.main_subtitle));
-        page.addView(kind);
-        TextView title = new TextView(this);
-        title.setTypeface(Nothing.doto(this));
-        Nothing.weight(title, 700);
-        title.setTextSize(2, 64f);
-        title.setTextColor(Nothing.DISPLAY);
-        title.setLetterSpacing(-0.03f);
-        title.setIncludeFontPadding(false);
-        title.setPadding(0, dp(8), 0, dp(28));
-        title.setText(getString(R.string.main_title));
-        page.addView(title);
-
-        // Secondary: the three facts a user needs, as label / value rows.
-        String lan = findLanAddress();
-        addRow(page, R.string.label_lan, lan == null ? getString(R.string.main_lan_unavailable) : getString(R.string.main_lan_endpoint, lan), Nothing.TEXT_PRIMARY);
-        addRow(page, R.string.label_adb, getString(R.string.main_adb_command), Nothing.TEXT_SECONDARY);
-        mPermStatusView = addRow(page, R.string.label_overlay, "", Nothing.TEXT_PRIMARY);
-
-        final Button button = new Button(this);
-        button.setText(getString(R.string.main_btn_test));
-        button.setTypeface(Nothing.mono(this, true));
-        button.setAllCaps(true);
-        button.setLetterSpacing(0.08f);
-        button.setTextSize(2, 14f);
-        button.setStateListAnimator(null);
-        button.setFocusable(true);
-        button.setFocusableInTouchMode(true);
-        final GradientDrawable idle = pill(Nothing.BLACK, Nothing.TEXT_DISABLED);
-        final GradientDrawable focused = pill(Nothing.DISPLAY, Nothing.DISPLAY);
-        button.setBackground(idle);
-        button.setTextColor(Nothing.DISPLAY);
-        button.setPadding(dp(40), dp(14), dp(40), dp(14));
-        // Focus inverts the button (white fill, black ink): no glow, no scale.
-        button.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View view, boolean hasFocus) {
-                button.setBackground(hasFocus ? focused : idle);
-                button.setTextColor(hasFocus ? Nothing.BLACK : Nothing.DISPLAY);
-            }
-        });
-        button.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                BannerManager.getInstance(MainActivity.this).showBanner(new NotificationPayload(
-                        getString(R.string.test_banner_title), getString(R.string.test_banner_text), "ok", 6, "TV Notify"), null);
-            }
-        });
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
-        buttonParams.topMargin = dp(36);
-        page.addView(button, buttonParams);
+        page.addView(buildState(), new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout samples = buildSamples();
+        LinearLayout.LayoutParams samplesParams = new LinearLayout.LayoutParams(0, -2, 1.15f);
+        samplesParams.leftMargin = dp(48);
+        page.addView(samples, samplesParams);
 
         setContentView(root);
-        button.post(new Runnable() {
-            @Override
-            public void run() {
-                button.requestFocus();
-            }
-        });
+        samples.post(() -> samples.getChildAt(0).requestFocus());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        updatePermissionStatus();
+        boolean ready = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+        mStateView.setText(ready ? R.string.main_ready : R.string.main_not_ready);
+        mStateView.setTextColor(ready ? NotificationPayload.COLOR_OK : NotificationPayload.COLOR_WARN);
+        mHelpView.setText(ready ? R.string.main_help : R.string.main_grant);
+        mHelpView.setTypeface(ready ? Nothing.grotesk(this) : Nothing.mono(this, false));
+        mHelpView.setTextSize(2, ready ? 19f : 15f);
+        String lan = findLanAddress();
+        mLanView.setText(lan == null ? getString(R.string.main_lan_unavailable) : getString(R.string.main_lan, lan));
     }
 
-    /** One data row: a mono label on the left, the value on the right, a hairline underneath. Returns the value view. */
-    private TextView addRow(LinearLayout page, int label, String value, int color) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, dp(14), 0, dp(14));
-        TextView name = new TextView(this);
-        Nothing.label(name, 12f);
-        name.setText(getString(label));
-        row.addView(name, new LinearLayout.LayoutParams(dp(200), -2));
-        TextView data = new TextView(this);
-        data.setTypeface(Nothing.mono(this, false));
-        data.setTextSize(2, 14f);
-        data.setTextColor(color);
-        data.setIncludeFontPadding(false);
-        data.setLineSpacing(dp(3), 1f);
-        data.setText(value);
-        row.addView(data, new LinearLayout.LayoutParams(0, -2, 1f));
-        page.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        View line = new View(this);
-        line.setBackgroundColor(Nothing.BORDER);
-        page.addView(line, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
-        return data;
+    private LinearLayout buildState() {
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(this);
+        title.setTypeface(Nothing.doto(this));
+        Nothing.weight(title, 800);
+        title.setTextSize(2, 64f);
+        title.setTextColor(Nothing.DISPLAY);
+        title.setLetterSpacing(-0.04f);
+        title.setIncludeFontPadding(false);
+        title.setMaxLines(1);
+        title.setText(R.string.main_title);
+        column.addView(title);
+        mStateView = addLine(column, 18, 600);
+        mLanView = addLine(column, 14, 400);
+        mHelpView = addLine(column, 14, 400);
+        return column;
     }
 
-    private GradientDrawable pill(int fill, int stroke) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setCornerRadius(dp(999));
-        drawable.setColor(fill);
-        drawable.setStroke(Math.max(1, dp(1)), stroke);
-        return drawable;
+    private TextView addLine(LinearLayout column, int top, int weight) {
+        TextView line = new TextView(this);
+        line.setTypeface(Nothing.grotesk(this));
+        Nothing.weight(line, weight);
+        line.setTextSize(2, 19f);
+        line.setTextColor(0xFFC6D6D0);
+        line.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(top);
+        column.addView(line, params);
+        return line;
     }
 
-    private void updatePermissionStatus() {
-        if (mPermStatusView == null) {
-            return;
-        }
-        if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
-            mPermStatusView.setText(getString(R.string.perm_granted));
-            mPermStatusView.setTextColor(NotificationPayload.COLOR_OK);
-            return;
-        }
-        mPermStatusView.setText(getString(R.string.perm_missing));
-        mPermStatusView.setTextColor(NotificationPayload.COLOR_WARN);
+    private LinearLayout buildSamples() {
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        addSample(rows, "ok", R.string.sample_ok, R.string.sample_ok_hint, R.string.sample_ok_title, R.string.sample_ok_text);
+        addSample(rows, "warn", R.string.sample_warn, R.string.sample_warn_hint, R.string.sample_warn_title, R.string.sample_warn_text);
+        addSample(rows, "error", R.string.sample_error, R.string.sample_error_hint, R.string.sample_error_title, R.string.sample_error_text);
+        addSample(rows, "info", R.string.sample_info, R.string.sample_info_hint, R.string.sample_info_title, R.string.sample_info_text);
+        return rows;
+    }
+
+    private void addSample(LinearLayout rows, String level, int name, int hint, int title, int text) {
+        SampleRowView row = new SampleRowView(this, level, getString(name), getString(hint));
+        row.setOnFocused(() -> {
+            int[] at = new int[2];
+            int[] origin = new int[2];
+            row.getLocationInWindow(at);
+            mGrid.getLocationInWindow(origin);
+            mGrid.ripple(at[0] - origin[0] + row.getWidth() / 2f, at[1] - origin[1] + row.getHeight() / 2f);
+        });
+        row.setOnClickListener(view -> BannerManager.getInstance(this).showBanner(
+                new NotificationPayload(getString(title), getString(text), level, 6, "TV Notify"), null));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(74));
+        if (rows.getChildCount() > 0) params.topMargin = dp(12);
+        rows.addView(row, params);
     }
 
     private int dp(float value) {
