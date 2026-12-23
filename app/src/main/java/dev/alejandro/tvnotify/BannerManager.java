@@ -9,15 +9,16 @@ import android.util.Log;
 import android.view.WindowManager;
 import android.widget.Toast;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 public class BannerManager {
     private static final String TAG = "TVNotify";
     private static volatile BannerManager sInstance;
-    private final List<Runnable> mActiveCallbacks = new ArrayList();
+    private final List<Runnable> mActiveCallbacks = new ArrayList<>();
     private final Context mContext;
-    private GlassBannerView mCurrentBannerView;
+    private OrbitBannerView mCurrentBannerView;
+    private boolean mLeaving;
+    private NotificationPayload mWaiting; // arrived while the previous banner was leaving; the latest wins
     private Runnable mDismissRunnable;
     private final Handler mMainHandler;
     private final WindowManager mWindowManager;
@@ -71,78 +72,75 @@ public class BannerManager {
         if (runnable != null) {
             this.mActiveCallbacks.add(runnable);
         }
-        Runnable runnable2 = this.mDismissRunnable;
-        if (runnable2 != null) {
-            this.mMainHandler.removeCallbacks(runnable2);
-            this.mDismissRunnable = null;
+        if (this.mLeaving) {
+            this.mWaiting = notificationPayload;
+            return;
         }
-        GlassBannerView glassBannerView = this.mCurrentBannerView;
-        if (glassBannerView != null && glassBannerView.isAttachedToWindow()) {
-            this.mCurrentBannerView.updatePayload(notificationPayload);
+        present(notificationPayload);
+    }
+
+    private void present(NotificationPayload payload) {
+        if (mDismissRunnable != null) {
+            mMainHandler.removeCallbacks(mDismissRunnable);
+            mDismissRunnable = null;
+        }
+        if (mCurrentBannerView != null && mCurrentBannerView.isAttachedToWindow()) {
+            mCurrentBannerView.updatePayload(payload);
         } else {
-            GlassBannerView glassBannerView2 = new GlassBannerView(this.mContext);
-            this.mCurrentBannerView = glassBannerView2;
-            glassBannerView2.bindPayload(notificationPayload);
-            glassBannerView2.setOnExpired(new Runnable() { // the border running out closes it, no second timer to drift from
-                @Override
-                public void run() {
-                    BannerManager.this.dismissCurrentBanner();
-                }
-            });
+            mCurrentBannerView = new OrbitBannerView(mContext);
+            mCurrentBannerView.bindPayload(payload);
             try {
-                this.mWindowManager.addView(this.mCurrentBannerView, createLayoutParams());
-                this.mCurrentBannerView.startEntranceAnimation();
+                mWindowManager.addView(mCurrentBannerView, createLayoutParams());
             } catch (Exception e) {
                 Log.e(TAG, "Failed to attach overlay window to WindowManager", e);
-                this.mCurrentBannerView = null;
-                notifyCallbacks();
+                mCurrentBannerView = null;
+                run(takeCallbacks());
                 return;
             }
         }
-        Runnable runnable3 = new Runnable() {
-            @Override // java.lang.Runnable
-            public void run() {
-                BannerManager.this.dismissCurrentBanner();
-            }
-        };
-        this.mDismissRunnable = runnable3;
-        this.mMainHandler.postDelayed(runnable3, ((long) notificationPayload.getSeconds()) * 1000);
+        // The only timer that closes the banner: the border just shows the time left, so it also works with animations off.
+        mDismissRunnable = this::dismissCurrentBanner;
+        mMainHandler.postDelayed(mDismissRunnable, payload.getSeconds() * 1000L);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void dismissCurrentBanner() {
-        final GlassBannerView glassBannerView = this.mCurrentBannerView;
-        if (glassBannerView == null) {
-            notifyCallbacks();
-        } else {
-            this.mCurrentBannerView = null;
-            glassBannerView.startExitAnimation(new Runnable() {
-                @Override // java.lang.Runnable
-                public void run() {
-                    try {
-                        if (glassBannerView.isAttachedToWindow()) {
-                            BannerManager.this.mWindowManager.removeViewImmediate(glassBannerView);
-                        }
-                    } catch (Exception e) {
-                        Log.w(BannerManager.TAG, "Error removing overlay window", e);
-                    }
-                    BannerManager.this.notifyCallbacks();
-                }
-            });
+    private void dismissCurrentBanner() {
+        mDismissRunnable = null;
+        final OrbitBannerView leaving = mCurrentBannerView;
+        final List<Runnable> callbacks = takeCallbacks(); // those of a banner that arrives from now on must wait for it
+        if (leaving == null) {
+            run(callbacks);
+            return;
         }
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
-    public void notifyCallbacks() {
-        ArrayList arrayList;
-        synchronized (this.mActiveCallbacks) {
-            arrayList = new ArrayList(this.mActiveCallbacks);
-            this.mActiveCallbacks.clear();
-        }
-        Iterator it = arrayList.iterator();
-        while (it.hasNext()) {
+        mCurrentBannerView = null;
+        mLeaving = true;
+        mMainHandler.postDelayed(() -> {
             try {
-                ((Runnable) it.next()).run();
+                if (leaving.isAttachedToWindow()) {
+                    mWindowManager.removeViewImmediate(leaving);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Error removing overlay window", e);
+            }
+            mLeaving = false;
+            NotificationPayload next = mWaiting;
+            mWaiting = null;
+            if (next != null) {
+                present(next);
+            }
+            run(callbacks);
+        }, leaving.startExitAnimation());
+    }
+
+    private List<Runnable> takeCallbacks() {
+        List<Runnable> callbacks = new ArrayList<>(mActiveCallbacks);
+        mActiveCallbacks.clear();
+        return callbacks;
+    }
+
+    private static void run(List<Runnable> callbacks) {
+        for (Runnable callback : callbacks) {
+            try {
+                callback.run();
             } catch (Throwable th) {
                 Log.w(TAG, "Error executing dismiss callback", th);
             }
@@ -153,7 +151,8 @@ public class BannerManager {
         WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams(-2, -2, Build.VERSION.SDK_INT >= 26 ? 2038 : 2003, 16777240, -3);
         layoutParams.gravity = 49;
         layoutParams.x = 0;
-        layoutParams.y = 0; // the eyebrow hangs from the top edge of the screen
+        layoutParams.y = 0; // the view leaves its own space above the capsule, so the orb can drop in from the edge
+        layoutParams.setTitle("TV Notify");
         return layoutParams;
     }
 }
