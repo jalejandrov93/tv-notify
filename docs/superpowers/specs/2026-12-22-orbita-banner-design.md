@@ -1,7 +1,6 @@
 # Órbita banner and home screen redesign
 
 Status: approved, implemented and checked on the TV on 2026-12-22
-Interactive reference: https://claude.ai/artifact/GHdkkdmS2YoJmbr3WKCCi2 (direction "Órbita")
 
 ## Intent
 
