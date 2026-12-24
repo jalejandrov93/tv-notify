@@ -74,6 +74,11 @@ final class Pairing {
         return mPaired == null && now - mOpenedAt >= WINDOW_MS;
     }
 
+    /** Refused, failed or out of time: only a new attempt can pair. */
+    synchronized boolean closed(long now) {
+        return mPaired == null && (mStep == Step.CLOSED || expired(now));
+    }
+
     synchronized LanRequest.Result handle(String path, String body, long now) {
         if (expired(now)) mStep = Step.CLOSED;
         Map<String, Object> fields = LanRequest.parse(body);

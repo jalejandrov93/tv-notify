@@ -25,7 +25,7 @@ public class LanServerTest {
 
     private int start(int deadlineMs) throws Exception {
         int port = freePort();
-        mServer = new LanServer(port, deadlineMs, 50, mReceived::add, null);
+        mServer = new LanServer(port, deadlineMs, 50, LanRequest::handle, mReceived::add, null);
         mServer.start();
         await(LanServer.State.LISTENING);
         return port;
@@ -113,7 +113,7 @@ public class LanServerTest {
     @Test public void aBusyPortIsReportedAndRetried() throws Exception {
         ServerSocket other = new ServerSocket(0);
         int port = other.getLocalPort();
-        mServer = new LanServer(port, 2_000, 50, mReceived::add, null);
+        mServer = new LanServer(port, 2_000, 50, LanRequest::handle, mReceived::add, null);
         mServer.start();
         await(LanServer.State.PORT_BUSY);
         other.close();

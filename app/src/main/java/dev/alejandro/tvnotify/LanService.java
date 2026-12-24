@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 
@@ -27,6 +28,26 @@ public class LanService extends Service {
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private LanServer mServer;
+    private PairedSenders mSenders;
+    private NoticeGate mGate;
+    private static volatile Pairing sPairing;
+
+    /** The attempt of the visible pairing screen; null refuses every pairing message. */
+    static void setPairing(Pairing pairing) {
+        sPairing = pairing;
+    }
+
+    /** Runs on a worker thread of the server. */
+    private LanRequest.Result handle(String method, String path, String body) {
+        if ("POST".equals(method) && LanRequest.PATH_NOTIFY.equals(path)) return mGate.notify(body, System.currentTimeMillis());
+        Pairing pairing = sPairing;
+        if (!"POST".equals(method) || !path.startsWith("/pair/")) return LanRequest.handle(method, path, body);
+        if (pairing == null) return LanRequest.Result.error(409, "pairing is not open");
+        LanRequest.Result result = pairing.handle(path, body, SystemClock.elapsedRealtime());
+        Pairing.Paired pc = pairing.paired();
+        if (pc != null && !mSenders.add(pc)) return LanRequest.Result.error(500, "cannot store the pairing");
+        return result;
+    }
 
     static LanServer.State state() {
         return sState;
@@ -54,9 +75,11 @@ public class LanService extends Service {
     @Override // android.app.Service
     public void onCreate() {
         super.onCreate();
+        mSenders = PairedSenders.get(this);
+        mGate = new NoticeGate(mSenders, mSenders.seen(), mSenders);
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
-        mServer = new LanServer(LanRequest.PORT, TIMEOUT_MS, RETRY_MS,
+        mServer = new LanServer(LanRequest.PORT, TIMEOUT_MS, RETRY_MS, this::handle,
                 payload -> mMainHandler.post(() -> BannerManager.getInstance(this).showBanner(payload, null)),
                 state -> mMainHandler.post(() -> onState(state)));
         mServer.start();

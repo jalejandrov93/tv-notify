@@ -1,0 +1,82 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createECDH, randomBytes } from 'node:crypto'
+import { load, pair, parseArgs, save, sendAll } from './notify.mjs'
+import { commitment, derive, open, seal } from './protocol.mjs'
+
+const home = t => {
+  const dir = mkdtempSync(join(tmpdir(), 'notify-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  return join(dir, 'devices.json')
+}
+const serve = (t, answer) => new Promise(resolve => {
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', d => (body += d)).on('end', () => {
+      const [status, reply] = answer(req.url, body && JSON.parse(body))
+      res.writeHead(status).end(JSON.stringify(reply))
+    })
+  }).listen(0, '127.0.0.1', () => resolve(`127.0.0.1:${server.address().port}`))
+  t.after(() => server.close())
+})
+const key = Buffer.alloc(32, 5)
+const device = (name, host) => ({ id: name, name, kind: 'tv', host, key: key.toString('base64url') })
+
+test('one device failing does not stop the other', async t => {
+  const got = []
+  const host = await serve(t, (_, body) => (got.push(JSON.parse(open(key, 'pc1', body))), [200, { ok: true }]))
+  const state = { id: 'pc1', name: 'PC', devices: [device('a', host), device('b', '127.0.0.1:1')] }
+  const results = await sendAll(state, { title: 'T', text: 'Ñ', level: 'warn' }, { search: false })
+  assert.deepEqual(results.map(r => r.ok), [true, false])
+  assert.equal(got[0].text, 'Ñ')
+  assert.ok(got[0].id && got[0].at > 1e12)
+})
+
+test('a device that refuses says to pair again', async t => {
+  const host = await serve(t, () => [403, { ok: false, error: 'not paired' }])
+  const [result] = await sendAll({ id: 'pc1', devices: [device('a', host)] }, { text: 'x' }, { search: false })
+  assert.equal(result.ok, false)
+  assert.match(result.error, /vincul/)
+})
+
+test('pairing stores the device only after both sides confirm', async t => {
+  const file = home(t), ecdh = createECDH('prime256v1'), pub = ecdh.generateKeys(), nonce = randomBytes(16)
+  let pcPub, agreed, polls = 0
+  const host = await serve(t, (url, body) => {
+    if (url === '/pair/hello') {
+      pcPub = Buffer.from(body.pub, 'base64url')
+      return [200, { name: 'Tele', pub: pub.toString('base64url'), commit: commitment(nonce, pub, pcPub).toString('base64url') }]
+    }
+    if (url === '/pair/nonce') {
+      agreed = derive(ecdh.computeSecret(pcPub), pcPub, pub, Buffer.from(body.nonce, 'base64url'), nonce)
+      return [200, { nonce: nonce.toString('base64url') }]
+    }
+    assert.match(JSON.parse(open(agreed.key, 'pc', body)).id, /^[0-9a-f]{16}$/)
+    return ++polls < 2 ? [202, { waiting: true }] : [200, seal(agreed.key, 'device', JSON.stringify({ id: 'd1', name: 'Tele', kind: 'tv' }))]
+  })
+  await assert.rejects(pair(file, host, async () => false, { pollMs: 5 }))
+  assert.equal(load(file).devices.length, 0)
+  await pair(file, host, async code => code === agreed.code, { pollMs: 5 })
+  const [saved] = load(file).devices
+  assert.deepEqual([saved.id, saved.host, saved.key], ['d1', host, agreed.key.toString('base64url')])
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  assert.ok(!readFileSync(file, 'utf8').includes('undefined'))
+})
+
+test('pairing again replaces the device', t => {
+  const file = home(t)
+  save(file, { id: 'x', name: 'PC', devices: [device('a', 'h')] })
+  assert.equal(load(file).devices[0].name, 'a')
+})
+
+test('arguments', () => {
+  assert.deepEqual(parseArgs(['--title', 'T', '--level', 'ok', '--seconds', '8', 'hola', 'mundo']), { title: 'T', level: 'ok', seconds: 8, text: 'hola mundo' })
+  assert.deepEqual(parseArgs(['--', '--title', 'x']), { text: '--title x' })
+  assert.throws(() => parseArgs(['--level', 'rojo', 'x']))
+  assert.throws(() => parseArgs(['--nope', 'x']))
+  assert.throws(() => parseArgs([]))
+})

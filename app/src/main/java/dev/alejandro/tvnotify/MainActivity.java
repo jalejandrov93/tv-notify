@@ -3,11 +3,11 @@ package dev.alejandro.tvnotify;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
 import android.widget.ImageView;
@@ -74,7 +74,9 @@ public class MainActivity extends Activity {
         mStateView.setTextColor(ready ? Brand.PAPER : Brand.WARNING);
         if (!canAsk && mAllow.isFocused()) mSamples.getChildAt(0).requestFocus();
         mAllow.setVisibility(canAsk ? View.VISIBLE : View.GONE);
-        if (ready) mHelpView.setText(R.string.main_help);
+        PairedSenders senders = PairedSenders.get(this);
+        if (ready) mHelpView.setText(!senders.onlyPaired() ? getString(R.string.main_open) : senders.names().isEmpty()
+                ? getString(R.string.main_no_pc) : getString(R.string.main_paired, TextUtils.join(", ", senders.names())));
         else if (!canAsk) mHelpView.setText(getString(R.string.main_allow_adb) + "\n" + getString(R.string.main_grant));
         mHelpView.setVisibility(canAsk ? View.GONE : View.VISIBLE);
         String lan = findLanAddress();
@@ -116,25 +118,16 @@ public class MainActivity extends Activity {
         mStateView = addLine(column, 14, 600, 20f, Brand.PAPER);
         mLanView = addLine(column, 8, 400, 18f, Brand.SAGE);
         mHelpView = addLine(column, 8, 400, 18f, Brand.SAGE);
-        mAllow = addLine(column, 18, 650, 19f, Brand.PAPER);
-        mAllow.setText(R.string.main_allow);
-        mAllow.setPadding(dp(22), dp(13), dp(22), dp(13));
-        mAllow.setFocusable(true);
-        mAllow.setClickable(true);
-        mAllow.setOnClickListener(view -> askForOverlay());
-        mAllow.setOnFocusChangeListener((view, focused) -> paintAllow(focused));
-        paintAllow(false);
+        mAllow = Brand.button(this, R.string.main_allow, view -> askForOverlay());
+        LinearLayout.LayoutParams allowParams = new LinearLayout.LayoutParams(-2, -2);
+        allowParams.topMargin = dp(18);
+        column.addView(mAllow, allowParams);
+        LinearLayout.LayoutParams pairParams = new LinearLayout.LayoutParams(-2, -2);
+        pairParams.topMargin = dp(18);
+        column.addView(Brand.button(this, R.string.main_pair, view -> startActivity(new Intent(this, PairingActivity.class))), pairParams);
         column.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
         addLine(column, 0, 500, 15f, Brand.MUTED).setText(R.string.main_by);
         return column;
-    }
-
-    private void paintAllow(boolean focused) {
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(dp(12));
-        fill.setColor(focused ? Brand.KEY : Brand.INK_RAISED);
-        mAllow.setBackground(fill);
-        mAllow.setTextColor(focused ? Brand.INK : Brand.PAPER);
     }
 
     private TextView addLine(LinearLayout column, int top, int weight, float size, int color) {
@@ -173,7 +166,7 @@ public class MainActivity extends Activity {
         return Math.round(value * mDensity);
     }
 
-    private static String findLanAddress() {
+    static String findLanAddress() {
         try {
             Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
             while (interfaces != null && interfaces.hasMoreElements()) {

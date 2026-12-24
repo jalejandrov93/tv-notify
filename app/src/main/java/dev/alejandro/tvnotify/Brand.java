@@ -4,7 +4,10 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.provider.Settings;
+import android.view.View;
 import android.widget.TextView;
 
 /** Tokens of the codedbyjav design system, and Key, its mascot. */
@@ -65,6 +68,41 @@ final class Brand {
         paint.setStrokeCap(Paint.Cap.ROUND);
         canvas.drawLine(cx - 20 * u, cy - 20 * u, cx + 20 * u, cy + 20 * u, paint);
         canvas.drawLine(cx + 20 * u, cy - 20 * u, cx - 20 * u, cy + 20 * u, paint);
+    }
+
+    static int dp(Context c, float value) {
+        return Math.round(value * c.getResources().getDisplayMetrics().density);
+    }
+
+    /** A button for the remote: lime only while it has the focus. */
+    static TextView button(Context c, int text, View.OnClickListener action) {
+        TextView view = new TextView(c);
+        view.setTypeface(geist(c));
+        weight(view, 650);
+        view.setTextSize(2, 19f);
+        view.setText(text);
+        view.setPadding(dp(c, 22), dp(c, 13), dp(c, 22), dp(c, 13));
+        view.setFocusable(true);
+        view.setClickable(true);
+        if (Build.VERSION.SDK_INT >= 26) view.setDefaultFocusHighlightEnabled(false);
+        view.setOnClickListener(action);
+        view.setOnFocusChangeListener((button, focused) -> paintButton(view, focused));
+        paintButton(view, false);
+        return view;
+    }
+
+    private static void paintButton(TextView view, boolean focused) {
+        GradientDrawable fill = new GradientDrawable();
+        fill.setCornerRadius(dp(view.getContext(), 12));
+        fill.setColor(focused ? KEY : INK_RAISED);
+        view.setBackground(fill);
+        view.setTextColor(focused ? INK : PAPER);
+    }
+
+    /** The name the person gave this device, or its model. */
+    static String deviceName(Context c) {
+        String name = Build.VERSION.SDK_INT >= 25 ? Settings.Global.getString(c.getContentResolver(), Settings.Global.DEVICE_NAME) : null;
+        return name == null || name.trim().isEmpty() ? Build.MODEL : name.trim();
     }
 
     private static void square(Canvas canvas, Paint paint, float cx, float cy, float size, int color) {

@@ -27,6 +27,10 @@ import java.util.concurrent.TimeUnit;
 final class LanServer {
     enum State { STOPPED, LISTENING, PORT_BUSY }
 
+    interface Handler {
+        LanRequest.Result handle(String method, String path, String body);
+    }
+
     interface Receiver {
         void onNotice(NotificationPayload payload);
     }
@@ -44,6 +48,7 @@ final class LanServer {
     private final int mPort;
     private final int mDeadlineMs;
     private final long mRetryMs;
+    private final Handler mHandler;
     private final Receiver mReceiver;
     private final StateListener mListener;
     private final ThreadPoolExecutor mWorkers =
@@ -56,10 +61,11 @@ final class LanServer {
     private Thread mThread;
 
     /** The listener may be null; it is called from the server's own thread. */
-    LanServer(int port, int deadlineMs, long retryMs, Receiver receiver, StateListener listener) {
+    LanServer(int port, int deadlineMs, long retryMs, Handler handler, Receiver receiver, StateListener listener) {
         mPort = port;
         mDeadlineMs = deadlineMs;
         mRetryMs = retryMs;
+        mHandler = handler;
         mReceiver = receiver;
         mListener = listener;
         mWorkers.allowCoreThreadTimeOut(true);
@@ -164,7 +170,7 @@ final class LanServer {
             }
         }
 
-        LanRequest.Result result = LanRequest.handle(method, path, readBody(in, contentLength));
+        LanRequest.Result result = mHandler.handle(method, path, readBody(in, contentLength));
         NotificationPayload payload = result.toPayload();
         if (payload != null) mReceiver.onNotice(payload);
         writeResponse(socket, result);
@@ -222,6 +228,15 @@ final class LanServer {
     private static String reasonPhrase(int status) {
         if (status == 200) {
             return "OK";
+        }
+        if (status == 202) {
+            return "Accepted";
+        }
+        if (status == 403) {
+            return "Forbidden";
+        }
+        if (status == 409) {
+            return "Conflict";
         }
         if (status == 400) {
             return "Bad Request";
