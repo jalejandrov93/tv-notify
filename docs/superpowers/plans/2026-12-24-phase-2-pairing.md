@@ -22,4 +22,4 @@ Spec: `../specs/2026-12-24-notify-phone-and-brand-design.md`, sections Delivery,
 - [x] 3. TV: pairing screen, storage, `/pair` routes, `NotifyReceiver` permission, `BannerService` not exported
 - [x] 4. `sender/notify.mjs`: `pair`, `send`, `devices`, `forget`
 - [x] 5. Claude Code plugin sends through the command
-- [ ] 6. Independent review, install on the TV, pair with the user
+- [x] 6. Independent review, install on the TV, pair with the user
