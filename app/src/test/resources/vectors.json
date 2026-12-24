@@ -1,0 +1,16 @@
+{
+  "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+  "from": "0123456789abcdef",
+  "nonce": "CQkJCQkJCQkJCQkJ",
+  "plain": "{\"id\":\"n1\",\"at\":1798144044209,\"title\":\"Ñandú\",\"text\":\"Terminó 👍\",\"level\":\"ok\",\"app\":\"Claude Code\"}",
+  "box": "XKft8JzK4w-RQOcah56B5eWHWssF2sPwW5p0luxYIw66kYumwGgI0-7Sy3KHjsH4XiD77Ga2lGwxCnP6P3i5PUyPF58EBMCBtIW_EdPLvtdyguk6iWa0zV-FdMUz5ngGZlGX_K04qXTFpc0RGGVO7KqCW_d77lyF",
+  "pcPub": "BG_wO5SSQc4drdQ1GeaWDgqFtBppoFwygQOqK84VlMoWPE91OlW_AdxT9sCwx-7ni0DG_30lqW4igrmJzvccFEo",
+  "devicePub": "BFUPRxAD89-Xw99QaseX9nIfsaH7e49vg9IkSYplyI4kE2CT1wEuUJpzcVy9CwCjzA_0tcAbP_oZarH7MnA2uOY",
+  "devicePrivate": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "secret": "60WaazDXDrTA3c006pbtWej40YQ8It2JWrYDqhPZqB0",
+  "pcNonce": "AwMDAwMDAwMDAwMDAwMDAw",
+  "deviceNonce": "BAQEBAQEBAQEBAQEBAQEBA",
+  "code": "188994",
+  "derivedKey": "wus354Y35vUpC4cTUj4WIl6iqC8G8sbCmhpvh_nE23Y",
+  "commit": "V1r4W1HGuVjRE4hVjUc-ZG3AiGTK4azb0KZuEBM0Kd0"
+}

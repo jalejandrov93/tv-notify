@@ -56,6 +56,27 @@ public final class LanRequest {
                 asString(fields.get("app")));
     }
 
+    /** The fields of a flat JSON object, or null when it is malformed. */
+    static Map<String, Object> parse(String json) {
+        try {
+            return parseObject(json == null ? "" : json);
+        } catch (BadJsonException e) {
+            return null;
+        }
+    }
+
+    /** [text] as a JSON string, quotes included. */
+    static String quote(String text) {
+        StringBuilder out = new StringBuilder("\"");
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"' || c == '\\') out.append('\\').append(c);
+            else if (c < ' ') out.append(String.format("\\u%04x", (int) c));
+            else out.append(c);
+        }
+        return out.append('"').toString();
+    }
+
     private static String asString(Object obj) {
         if (obj == null) {
             return null;
@@ -268,6 +289,14 @@ public final class LanRequest {
             this.level = level;
             this.seconds = seconds;
             this.app = app;
+        }
+
+        static Result of(int status, String body) {
+            return new Result(status, body, null, null, null, null, null);
+        }
+
+        static Result error(int status, String error) {
+            return of(status, "{\"ok\":false,\"error\":" + quote(error) + "}");
         }
 
         public int getStatus() {
