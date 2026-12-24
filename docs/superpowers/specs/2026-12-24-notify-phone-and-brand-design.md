@@ -100,7 +100,7 @@ Sizes for the 960x540 dp canvas. Never focusable or touchable.
 
 ## Phone
 
-- One notification channel per level. `warn` and `error` are high importance; `ok` default; `info` low and silent.
+- One notification channel per level. `ok`, `warn` and `error` are high importance, so they pop up on screen; `info` is low and silent. (`ok` raised from default at the user's request, 2026-12-24.)
 - Android draws the notification. We provide the one-colour N, the title, the full text and Key as the large icon, or the cross for `error`.
 - Home: state, paired devices, today's notices, one main button "Enviar una prueba". An empty history shows Key asleep and how to pair.
 
