@@ -4,10 +4,6 @@ import android.content.Intent;
 import android.os.Bundle;
 
 public final class NotificationPayload {
-    public static final int COLOR_ERROR = 0xFFFF6F61;
-    public static final int COLOR_INFO = 0xFF63B3FF;
-    public static final int COLOR_OK = 0xFF4FE08F;
-    public static final int COLOR_WARN = 0xFFFFC04D;
     public static final String DEFAULT_LEVEL = "info";
     public static final int DEFAULT_SECONDS = 6;
     public static final String DEFAULT_TITLE = "Aviso";
@@ -15,7 +11,6 @@ public final class NotificationPayload {
     public static final int MIN_SECONDS = 1;
     private final String app;
     private final String level;
-    private final int levelColor;
     private final int seconds;
     private final String text;
     private final String title;
@@ -40,7 +35,6 @@ public final class NotificationPayload {
         this.level = strNormalizeLevel;
         this.seconds = clampSeconds(i);
         this.app = (str4 == null || str4.trim().isEmpty()) ? null : str4.trim();
-        this.levelColor = getColorForLevel(strNormalizeLevel);
     }
 
     public String getTitle() {
@@ -63,10 +57,6 @@ public final class NotificationPayload {
         return this.app;
     }
 
-    public int getLevelColor() {
-        return this.levelColor;
-    }
-
     public static String normalizeLevel(String str) {
         if (str == null) {
             return DEFAULT_LEVEL;
@@ -83,43 +73,6 @@ public final class NotificationPayload {
             }
         }
         return str2;
-    }
-
-    /* JADX WARN: Code duplicated, block: B:23:0x0046  */
-    public static int getColorForLevel(String str) {
-        byte b;
-        String strNormalizeLevel = normalizeLevel(str);
-        int iHashCode = strNormalizeLevel.hashCode();
-        if (iHashCode != 3548) {
-            if (iHashCode != 3237038) {
-                if (iHashCode != 3641990) {
-                    if (iHashCode == 96784904 && strNormalizeLevel.equals("error")) {
-                        b = 2;
-                    } else {
-                        b = -1;
-                    }
-                } else if (strNormalizeLevel.equals("warn")) {
-                    b = 1;
-                } else {
-                    b = -1;
-                }
-            } else if (strNormalizeLevel.equals(DEFAULT_LEVEL)) {
-                b = 3;
-            } else {
-                b = -1;
-            }
-        } else if (strNormalizeLevel.equals("ok")) {
-            b = 0;
-        } else {
-            b = -1;
-        }
-        if (b == 0) {
-            return COLOR_OK;
-        }
-        if (b != 1) {
-            return b != 2 ? COLOR_INFO : COLOR_ERROR;
-        }
-        return COLOR_WARN;
     }
 
     public static NotificationPayload fromFields(String str, String str2, String str3, Integer num, String str4) {

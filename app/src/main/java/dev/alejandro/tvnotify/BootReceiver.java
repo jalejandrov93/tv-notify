@@ -5,18 +5,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+/** Starts the LAN receiver after the TV restarts and after the app is updated. */
 public class BootReceiver extends BroadcastReceiver {
     private static final String TAG = "TVNotify";
 
     @Override // android.content.BroadcastReceiver
     public void onReceive(Context context, Intent intent) {
-        if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+        String action = intent == null ? null : intent.getAction();
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             return;
         }
         try {
             LanService.start(context);
         } catch (Exception e) {
-            Log.w(TAG, "Cannot start LanService after boot (" + e.getMessage() + ")");
+            Log.w(TAG, "Cannot start LanService after a restart or an update (" + e.getMessage() + ")");
         }
     }
 }

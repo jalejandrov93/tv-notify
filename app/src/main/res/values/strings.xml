@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TV Notify</string>
+    <string name="app_name">Notify</string>
     <string name="default_title">Aviso</string>
-    <string name="lan_channel_description">Receives notifications over the local network</string>
-    <string name="lan_channel_name">LAN listener</string>
-    <string name="lan_notification_text">Listening on port 8765</string>
-    <string name="lan_notification_title">TV Notify</string>
-    <string name="main_title">TV Notify</string>
+    <string name="lan_channel_description">Recibe avisos por la red local</string>
+    <string name="lan_channel_name">Receptor de red local</string>
+    <string name="lan_notification_text">Escuchando en el puerto 8765</string>
+    <string name="lan_notification_title">Notify</string>
+    <string name="main_title">Notify</string>
     <string name="main_ready">Lista para recibir avisos</string>
     <string name="main_not_ready">Falta el permiso de superposición</string>
     <string name="main_lan">Red local: %1$s:8765</string>
     <string name="main_lan_unavailable">Red local: sin red</string>
-    <string name="main_help">Elige un aviso y pulsa OK para probarlo.</string>
+    <string name="main_help">Elige un aviso y pulsa OK para verlo.</string>
     <string name="main_grant">adb shell appops set dev.alejandro.tvnotify SYSTEM_ALERT_WINDOW allow</string>
+    <string name="lan_port_busy">El puerto 8765 está ocupado. Reintentando.</string>
+    <string name="main_allow">Permitir avisos en pantalla</string>
+    <string name="main_allow_adb">Esta tele no tiene ese ajuste. Desde la PC, ejecuta:</string>
+    <string name="main_by">by codedbyjav</string>
     <string name="sample_ok">Terminó</string>
     <string name="sample_ok_hint">Una tarea acabó bien</string>
     <string name="sample_ok_title">Tests en verde</string>

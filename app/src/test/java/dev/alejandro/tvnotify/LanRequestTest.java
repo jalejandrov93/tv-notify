@@ -30,7 +30,6 @@ public class LanRequestTest {
         assertEquals("warn", payload.getLevel());
         assertEquals(9, payload.getSeconds());
         assertEquals("CI", payload.getApp());
-        assertEquals(NotificationPayload.COLOR_WARN, payload.getLevelColor());
     }
 
     @Test

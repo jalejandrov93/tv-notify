@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Toast;
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ public class BannerManager {
     private static volatile BannerManager sInstance;
     private final List<Runnable> mActiveCallbacks = new ArrayList<>();
     private final Context mContext;
-    private OrbitBannerView mCurrentBannerView;
+    private PeekBannerView mCurrentBannerView;
     private boolean mLeaving;
     private NotificationPayload mWaiting; // arrived while the previous banner was leaving; the latest wins
     private Runnable mDismissRunnable;
@@ -87,7 +88,7 @@ public class BannerManager {
         if (mCurrentBannerView != null && mCurrentBannerView.isAttachedToWindow()) {
             mCurrentBannerView.updatePayload(payload);
         } else {
-            mCurrentBannerView = new OrbitBannerView(mContext);
+            mCurrentBannerView = new PeekBannerView(mContext);
             mCurrentBannerView.bindPayload(payload);
             try {
                 mWindowManager.addView(mCurrentBannerView, createLayoutParams());
@@ -98,14 +99,14 @@ public class BannerManager {
                 return;
             }
         }
-        // The only timer that closes the banner: the border just shows the time left, so it also works with animations off.
+        // The only timer that closes the banner: the view never decides, so it also works with animations off.
         mDismissRunnable = this::dismissCurrentBanner;
         mMainHandler.postDelayed(mDismissRunnable, payload.getSeconds() * 1000L);
     }
 
     private void dismissCurrentBanner() {
         mDismissRunnable = null;
-        final OrbitBannerView leaving = mCurrentBannerView;
+        final PeekBannerView leaving = mCurrentBannerView;
         final List<Runnable> callbacks = takeCallbacks(); // those of a banner that arrives from now on must wait for it
         if (leaving == null) {
             run(callbacks);
@@ -149,10 +150,10 @@ public class BannerManager {
 
     private WindowManager.LayoutParams createLayoutParams() {
         WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams(-2, -2, Build.VERSION.SDK_INT >= 26 ? 2038 : 2003, 16777240, -3);
-        layoutParams.gravity = 49;
+        layoutParams.gravity = Gravity.BOTTOM | Gravity.RIGHT;
         layoutParams.x = 0;
-        layoutParams.y = 0; // the view leaves its own space above the capsule, so the orb can drop in from the edge
-        layoutParams.setTitle("TV Notify");
+        layoutParams.y = Math.round(36 * mContext.getResources().getDisplayMetrics().density);
+        layoutParams.setTitle("Notify");
         return layoutParams;
     }
 }
