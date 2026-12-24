@@ -27,6 +27,8 @@ export function derive(secret, pcPub, devicePub, pcNonce, deviceNonce) {
   return { key: Buffer.from(key), code: String(number).padStart(6, '0') }
 }
 
+export const cleanName = name => String(name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 40) || 'Equipo'
+
 /** The PC's half of a pairing. [post] sends one message to the device and returns its answer. */
 export async function agree(post, name) {
   const ecdh = createECDH('prime256v1')
@@ -37,7 +39,8 @@ export async function agree(post, name) {
   const deviceNonce = raw(answer.nonce)
   const expected = commitment(deviceNonce, devicePub, pub)
   if (deviceNonce.length !== 16 || commit.length !== 32 || !timingSafeEqual(commit, expected)) throw new Error('The device changed its answer. Someone may be in the middle: pairing cancelled.')
-  return { ...derive(ecdh.computeSecret(devicePub), pub, devicePub, nonce, deviceNonce), deviceName: String(hello.name ?? '') }
+  // The name is not authenticated yet: no control characters, so it cannot repaint the terminal and fake the code.
+  return { ...derive(ecdh.computeSecret(devicePub), pub, devicePub, nonce, deviceNonce), deviceName: cleanName(hello.name) }
 }
 
 /** Shortens the text so that the sealed notice fits in [limit] bytes, whole characters only. */

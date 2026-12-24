@@ -17,6 +17,7 @@ public class PairingActivity extends Activity {
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Runnable mPoll = this::poll;
     private Pairing mPairing;
+    private Router mRouter;
     private String mShown = "";
     private boolean mSureToForget;
     private TextView mTitle;
@@ -53,24 +54,34 @@ public class PairingActivity extends Activity {
     @Override
     protected void onStop() {
         mHandler.removeCallbacks(mPoll);
-        LanService.setPairing(null);
-        mPairing.cancel();
+        endAttempt();
         super.onStop();
     }
 
     private void open() {
-        if (mPairing != null) mPairing.cancel();
+        endAttempt();
         mShown = "";
         mSureToForget = false;
         mPairing = new Pairing(PairedSenders.get(this).deviceId(), Brand.deviceName(this), "tv", SystemClock.elapsedRealtime());
-        LanService.setPairing(mPairing);
         mHandler.removeCallbacks(mPoll);
         poll();
     }
 
+    private void endAttempt() {
+        if (mPairing == null) return;
+        mPairing.cancel();
+        if (mRouter != null) mRouter.close(mPairing);
+        mRouter = null;
+    }
+
     private void poll() {
+        Router router = LanService.router();
+        if (router != null && router != mRouter) { // the receiver just started, or restarted
+            router.open(mPairing);
+            mRouter = router;
+        }
         String code = mPairing.code();
-        if (mPairing.paired() != null) {
+        if (mPairing.stored()) {
             show("done", getString(R.string.pair_done), mPairing.paired().name, 44f, getString(R.string.pair_done_text));
             return;
         }
@@ -110,7 +121,7 @@ public class PairingActivity extends Activity {
             button("done".equals(state) ? R.string.pair_ready : R.string.pair_back, view -> finish());
             if ("waiting".equals(state) && !PairedSenders.get(this).names().isEmpty()) button(R.string.pair_forget, this::forget);
         }
-        mButtons.getChildAt(0).requestFocus();
+        mButtons.getChildAt("code".equals(state) ? 1 : 0).requestFocus(); // a stray OK must not approve a code
     }
 
     private void forget(View view) {

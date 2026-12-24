@@ -42,6 +42,7 @@ final class Pairing {
     private Crypto.Agreed mAgreed;
     private boolean mConfirmed;
     private Paired mPaired;
+    private boolean mStored;
 
     Pairing(String id, String name, String kind, long now) {
         mId = id;
@@ -68,6 +69,15 @@ final class Pairing {
     /** The PC that was paired, or null while either side has not confirmed. */
     synchronized Paired paired() {
         return mPaired;
+    }
+
+    /** True once the paired PC is safely stored: only then is it paired for the person. */
+    synchronized boolean stored() {
+        return mStored;
+    }
+
+    synchronized void setStored() {
+        mStored = true;
     }
 
     synchronized boolean expired(long now) {
@@ -121,7 +131,8 @@ final class Pairing {
         if (!mConfirmed) return LanRequest.Result.of(202, "{\"ok\":true,\"waiting\":true}");
         if (mPaired == null) {
             String name = Envelope.text(pc, "name");
-            name = name == null || name.trim().isEmpty() ? "PC" : name.trim();
+            name = name == null ? "" : name.replaceAll("\\p{C}+", " ").trim();
+            if (name.isEmpty()) name = "PC";
             mPaired = new Paired(id, name.substring(0, Math.min(NAME_MAX, name.length())), mAgreed.key);
         }
         return LanRequest.Result.of(200, Envelope.seal(mAgreed.key, "device",

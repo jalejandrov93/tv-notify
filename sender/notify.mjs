@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { agree, open, seal, sealNotice } from './protocol.mjs'
+import { agree, cleanName, open, seal, sealNotice } from './protocol.mjs'
 
 const FILE = join(process.env.NOTIFY_HOME ?? join(homedir(), '.config/notify'), 'devices.json')
 const PORT = 8765
@@ -32,6 +32,12 @@ export function save(file, state) {
   const next = `${file}.${process.pid}.tmp`
   writeFileSync(next, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 })
   renameSync(next, file)
+}
+
+/** Applies [change] to the newest saved state, so a slow command never undoes another one. */
+function update(file, change) {
+  const state = load(file)
+  save(file, { ...state, devices: change(state.devices) })
 }
 
 export function parseArgs(args) {
@@ -75,6 +81,7 @@ async function search(near) {
 /** Pairs the device at [host]. [confirm] gets the six digits and resolves whether the person saw the same ones. */
 export async function pair(file, host, confirm, { pollMs = 1_000 } = {}) {
   const state = load(file)
+  if (state.devices.length === 0) save(file, state) // keeps this PC's id for every later pairing
   const ask = async (path, body) => {
     const answer = await post(host, path, body, 10_000)
     if (answer.status === 409) throw new Error('El equipo no está esperando. Abre «Vincular una PC» en Notify e intenta de nuevo.')
@@ -85,11 +92,15 @@ export async function pair(file, host, confirm, { pollMs = 1_000 } = {}) {
   if (!(await confirm(agreed.code, agreed.deviceName))) throw new Error('No se vinculó. No se guardó nada.')
   const until = Date.now() + 120_000
   for (;;) {
-    const answer = await ask('/pair/finish', seal(agreed.key, 'pc', JSON.stringify({ id: state.id, name: state.name })))
-    if (answer.status === 200) {
+    // A lost answer is asked for again: the device may already have stored this PC.
+    const answer = await ask('/pair/finish', seal(agreed.key, 'pc', JSON.stringify({ id: state.id, name: state.name }))).catch(error => {
+      if (error.name === 'TimeoutError' || error instanceof TypeError) return undefined
+      throw error
+    })
+    if (answer?.status === 200) {
       const device = JSON.parse(open(agreed.key, 'device', answer.body))
-      const saved = { id: device.id, name: device.name, kind: device.kind, host, key: agreed.key.toString('base64url') }
-      save(file, { ...state, devices: [...state.devices.filter(d => d.id !== device.id), saved] })
+      const saved = { id: device.id, name: cleanName(device.name), kind: device.kind, host, key: agreed.key.toString('base64url') }
+      update(file, devices => [...devices.filter(d => d.id !== device.id), saved])
       return saved
     }
     if (Date.now() > until) throw new Error('Se acabó el tiempo. No se guardó nada.')
@@ -98,21 +109,36 @@ export async function pair(file, host, confirm, { pollMs = 1_000 } = {}) {
 }
 
 /** Sends one notice to every device at the same time. One failing never delays or cancels another. */
-export function sendAll(state, notice, { search: canSearch = true, moved = () => {} } = {}) {
+export function sendAll(state, notice, { search: canSearch = true, find = search, moved = () => {} } = {}) {
   const full = { id: randomUUID(), at: Date.now(), ...notice, title: (notice.title?.trim() || 'Aviso').slice(0, 200) }
   return Promise.all(state.devices.map(async device => {
-    const body = sealNotice(Buffer.from(device.key, 'base64url'), state.id, full)
+    const key = Buffer.from(device.key, 'base64url')
+    const body = sealNotice(key, state.id, full)
+    const receipt = answer => {
+      try {
+        return JSON.parse(open(key, 'device', answer)).id === full.id
+      } catch {
+        return false
+      }
+    }
     const attempt = async host => {
       const answer = await post(host, '/notify', body)
-      if (answer.status === 200) return { name: device.name, ok: true, host }
+      if (answer.status === 200 && receipt(answer.body)) return { name: device.name, ok: true, host }
+      if (answer.status === 200) return { name: device.name, ok: false, error: `en ${host} respondió otro equipo` }
       return { name: device.name, ok: false, error: answer.status === 403 ? 'rechazó el aviso: hay que vincularlo de nuevo' : `respondió ${answer.status}` }
     }
     try {
       return await attempt(device.host)
     } catch (error) {
-      for (const host of canSearch ? await search([device.host]) : []) {
+      for (const host of canSearch ? await find([device.host]) : []) {
         const result = await attempt(host).catch(() => undefined)
-        if (result?.ok) return moved(device, host), result
+        if (!result?.ok) continue
+        try {
+          moved(device, host)
+        } catch (cause) {
+          console.error(`No se pudo guardar la nueva dirección: ${cause.message}`)
+        }
+        return result
       }
       return { name: device.name, ok: false, error: `no responde en ${device.host} (${error.cause?.code ?? error.name})` }
     }
@@ -132,7 +158,10 @@ async function main([command, ...args]) {
     }
     const device = await pair(FILE, host, async (code, name) => {
       const input = createInterface({ input: process.stdin, output: process.stdout })
-      const answer = await input.question(`\n  ${code.slice(0, 3)} ${code.slice(3)}\n\n¿«${name}» muestra el mismo número? (s/N) `).finally(() => input.close())
+      console.log(`Equipo: ${name}`)
+      const closed = new Promise(resolve => input.once('close', () => resolve('')))
+      const answer = await Promise.race([input.question(`\n  ${code.slice(0, 3)} ${code.slice(3)}\n\n¿El equipo muestra el mismo número? (s/N) `), closed])
+      input.close()
       const yes = /^s[ií]?$/i.test(answer.trim())
       if (yes) console.log('Confirma también en el equipo.')
       return yes
@@ -144,10 +173,7 @@ async function main([command, ...args]) {
     const notice = parseArgs(args)
     if (state.devices.length === 0) { console.error('No hay equipos vinculados. Ejecuta: notify pair'); return 3 }
     const results = await sendAll(state, notice, {
-      moved: (device, host) => {
-        const fresh = load(FILE)
-        save(FILE, { ...fresh, devices: fresh.devices.map(d => (d.id === device.id ? { ...d, host } : d)) })
-      },
+      moved: (device, host) => update(FILE, devices => devices.map(d => (d.id === device.id ? { ...d, host } : d))),
     })
     for (const r of results) console.log(r.ok ? `${r.name}: enviado` : `${r.name}: ${r.error}`)
     return results.some(r => r.ok) ? 0 : 1
@@ -159,7 +185,7 @@ async function main([command, ...args]) {
   if (command === 'forget') {
     const left = state.devices.filter(d => d.name !== args.join(' ') && d.id !== args[0])
     if (left.length === state.devices.length) throw new Error('No hay ningún equipo con ese nombre. Mira: notify devices')
-    save(FILE, { ...state, devices: left })
+    update(FILE, devices => devices.filter(d => left.some(l => l.id === d.id)))
     console.log('Olvidado en esta PC. En el equipo, usa «Olvidar las PC vinculadas».')
     return 0
   }

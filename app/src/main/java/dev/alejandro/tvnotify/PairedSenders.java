@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** The PCs that may send notices, in app-private storage that backups leave out. */
-final class PairedSenders implements NoticeGate.Senders, NoticeGate.Store {
+final class PairedSenders implements NoticeGate.Senders, NoticeGate.Store, Router.PairedStore {
     private static final String SENDER = "sender.";
     private static PairedSenders sInstance;
 
@@ -38,7 +38,8 @@ final class PairedSenders implements NoticeGate.Senders, NoticeGate.Store {
     }
 
     /** Stores a PC, replacing its previous key. Returns false when the storage failed. */
-    boolean add(Pairing.Paired pc) {
+    @Override
+    public boolean add(Pairing.Paired pc) {
         return mPrefs.edit().putString(SENDER + pc.id, Crypto.base64(pc.key) + " " + pc.name).putBoolean("closed", true).commit();
     }
 

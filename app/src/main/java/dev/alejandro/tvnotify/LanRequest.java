@@ -295,6 +295,11 @@ public final class LanRequest {
             return new Result(status, body, null, null, null, null, null);
         }
 
+        /** The same notice with another answer; a null-text result shows nothing. */
+        Result answering(String newBody) {
+            return new Result(status, newBody, title, text, level, seconds, app);
+        }
+
         static Result error(int status, String error) {
             return of(status, "{\"ok\":false,\"error\":" + quote(error) + "}");
         }

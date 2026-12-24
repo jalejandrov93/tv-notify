@@ -28,25 +28,11 @@ public class LanService extends Service {
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private LanServer mServer;
-    private PairedSenders mSenders;
-    private NoticeGate mGate;
-    private static volatile Pairing sPairing;
+    private static volatile Router sRouter;
 
-    /** The attempt of the visible pairing screen; null refuses every pairing message. */
-    static void setPairing(Pairing pairing) {
-        sPairing = pairing;
-    }
-
-    /** Runs on a worker thread of the server. */
-    private LanRequest.Result handle(String method, String path, String body) {
-        if ("POST".equals(method) && LanRequest.PATH_NOTIFY.equals(path)) return mGate.notify(body, System.currentTimeMillis());
-        Pairing pairing = sPairing;
-        if (!"POST".equals(method) || !path.startsWith("/pair/")) return LanRequest.handle(method, path, body);
-        if (pairing == null) return LanRequest.Result.error(409, "pairing is not open");
-        LanRequest.Result result = pairing.handle(path, body, SystemClock.elapsedRealtime());
-        Pairing.Paired pc = pairing.paired();
-        if (pc != null && !mSenders.add(pc)) return LanRequest.Result.error(500, "cannot store the pairing");
-        return result;
+    /** The router of the running receiver, or null while it is stopped. */
+    static Router router() {
+        return sRouter;
     }
 
     static LanServer.State state() {
@@ -75,11 +61,12 @@ public class LanService extends Service {
     @Override // android.app.Service
     public void onCreate() {
         super.onCreate();
-        mSenders = PairedSenders.get(this);
-        mGate = new NoticeGate(mSenders, mSenders.seen(), mSenders);
+        PairedSenders senders = PairedSenders.get(this);
+        Router router = sRouter = new Router(new NoticeGate(senders, senders.seen(), senders), senders);
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
-        mServer = new LanServer(LanRequest.PORT, TIMEOUT_MS, RETRY_MS, this::handle,
+        mServer = new LanServer(LanRequest.PORT, TIMEOUT_MS, RETRY_MS,
+                (method, path, body) -> router.handle(method, path, body, System.currentTimeMillis(), SystemClock.elapsedRealtime()),
                 payload -> mMainHandler.post(() -> BannerManager.getInstance(this).showBanner(payload, null)),
                 state -> mMainHandler.post(() -> onState(state)));
         mServer.start();
@@ -94,6 +81,7 @@ public class LanService extends Service {
     public void onDestroy() {
         mServer.stop();
         mServer = null;
+        sRouter = null;
         publish(LanServer.State.STOPPED);
         stopForeground(true);
         super.onDestroy();

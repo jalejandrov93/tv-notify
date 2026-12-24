@@ -1,0 +1,31 @@
+{
+  "name": "tv-notify",
+  "version": "0.2.0",
+  "description": "Send notices to the paired TV and phone (Notify app) from Claude Code: a tool the model can call and a /tv command.",
+  "userConfig": {
+    "device": {
+      "type": "string",
+      "title": "TV address",
+      "description": "Only for an unpaired TV or as a fallback: adb network addresses, host:port, comma-separated and tried in order.",
+      "default": ""
+    },
+    "lanPort": {
+      "type": "number",
+      "title": "LAN port",
+      "description": "TCP port of the TV Notify app's HTTP receiver (POST /notify). adb is used when it does not answer.",
+      "default": 8765
+    },
+    "adb": {
+      "type": "string",
+      "title": "adb path",
+      "description": "Path of the adb executable on this machine.",
+      "default": "adb"
+    },
+    "sender": {
+      "type": "string",
+      "title": "notify command",
+      "description": "Path of sender/notify.mjs or of a link to it. Notices go through it, encrypted, once a device is paired.",
+      "default": "notify"
+    }
+  }
+}

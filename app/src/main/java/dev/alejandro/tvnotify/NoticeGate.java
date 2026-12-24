@@ -50,11 +50,17 @@ final class NoticeGate {
 
         long at = ((Number) notice.get("at")).longValue();
         String seen = from + ":" + id;
-        if (mSeen.containsKey(seen)) return LanRequest.Result.of(200, "{\"ok\":true,\"repeated\":true}");
+        if (mSeen.containsKey(seen)) return LanRequest.Result.of(200, receipt(key, id));
         if (at <= mFloor || now - at > MAX_AGE_MS) return LanRequest.Result.error(403, "too old");
         LanRequest.Result result = LanRequest.handle("POST", LanRequest.PATH_NOTIFY, plain);
-        if (result.getStatus() == 200) remember(seen, at);
-        return result;
+        if (result.getStatus() != 200) return result;
+        remember(seen, at);
+        return result.answering(receipt(key, id));
+    }
+
+    /** Proves to the PC that the real device took the notice, not something else that answers on its address. */
+    private static String receipt(byte[] key, String id) {
+        return Envelope.seal(key, "device", "{\"id\":\"" + id + "\"}");
     }
 
     private static LanRequest.Result refused() {

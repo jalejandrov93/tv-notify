@@ -1,0 +1,88 @@
+<p align="center"><img src="docs/brand/hero.png" width="800" alt="Notify: avisos de tu PC en la tele"></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a3e635?labelColor=10130e" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Android%20TV-5.0%2B-a3e635?labelColor=10130e" alt="Android TV 5.0 or newer">
+  <img src="https://img.shields.io/badge/Node-22%2B-a3e635?labelColor=10130e" alt="Node 22 or newer">
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-a3e635?labelColor=10130e" alt="Claude Code plugin">
+</p>
+
+# Notify
+
+Notices from your PC to your Android TV, over your own network. Key, the mascot, peeks in from the corner with the title and leaves without interrupting what you watch.
+
+A phone version, delivered over the internet, is in progress.
+
+| Folder | What it is |
+| --- | --- |
+| `app/` | The Android app. Java and framework Views, no libraries |
+| `sender/` | `notify`, the PC command. Node 22 or newer, no packages |
+| `plugin/` | The Claude Code plugin: a `notify` tool and a `/tv` command |
+| `docs/` | Design, plans and the brand mark |
+
+## Install
+
+**TV.** Build the APK with JDK 17 and the Android SDK, install it, then open Notify. The app asks for permission to show notices over other apps.
+
+```sh
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+If your TV has no such setting:
+
+```sh
+adb shell appops set dev.alejandro.tvnotify SYSTEM_ALERT_WINDOW allow
+```
+
+**PC.**
+
+```sh
+ln -s "$PWD/sender/notify.mjs" ~/.local/bin/notify
+```
+
+**Pair them.** On the TV, open Notify and choose "Vincular una PC". Run the command it shows, compare the six digits and confirm on both sides.
+
+```sh
+notify pair 192.0.2.10
+notify send --title "Tests en verde" --level ok "Suite completa sin errores"
+```
+
+**Claude Code.** Load the plugin from this folder. Its options are the path of `notify` and, as a fallback, the TV's address and the path of `adb`.
+
+```sh
+claude --plugin-dir ./plugin
+```
+
+## Levels
+
+<img src="docs/brand/levels.png" width="800" alt="The four levels: Terminó, Te necesita, Falló and En curso">
+
+| Level | On screen |
+| --- | --- |
+| `ok` | Terminó |
+| `warn` | Te necesita |
+| `error` | Falló, with a red cross in place of Key |
+| `info` | En curso |
+
+## Security
+
+- Until its first pairing, the TV accepts notices from any device on your network. Afterwards it accepts only paired PCs.
+- Notices are sealed with AES-256-GCM. The key comes from a P-256 exchange that you confirm by comparing six digits. Repeated and altered notices are refused.
+- Keys stay on your PC in `~/.config/notify/devices.json`, readable only by your user, and in the app's private storage.
+
+The wire format is in [`docs/superpowers/plans/2026-12-24-phase-2-pairing.md`](docs/superpowers/plans/2026-12-24-phase-2-pairing.md).
+
+## Test
+
+```sh
+./gradlew testDebugUnitTest
+(cd sender && node --test)
+claude plugin test plugin
+```
+
+## License
+
+[MIT](LICENSE). The bundled fonts keep their own OFL licenses, in `app/src/main/assets/fonts`.
+
+Made by codedbyjav.

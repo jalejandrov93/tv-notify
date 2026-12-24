@@ -17,23 +17,38 @@ const serve = (t, answer) => new Promise(resolve => {
   const server = createServer((req, res) => {
     let body = ''
     req.on('data', d => (body += d)).on('end', () => {
-      const [status, reply] = answer(req.url, body && JSON.parse(body))
+      const answered = answer(req.url, body && JSON.parse(body))
+      if (!answered) return req.socket.destroy()
+      const [status, reply] = answered
       res.writeHead(status).end(JSON.stringify(reply))
     })
   }).listen(0, '127.0.0.1', () => resolve(`127.0.0.1:${server.address().port}`))
   t.after(() => server.close())
 })
 const key = Buffer.alloc(32, 5)
+const ack = body => seal(key, 'device', JSON.stringify({ id: JSON.parse(open(key, 'pc1', body)).id }))
 const device = (name, host) => ({ id: name, name, kind: 'tv', host, key: key.toString('base64url') })
 
 test('one device failing does not stop the other', async t => {
   const got = []
-  const host = await serve(t, (_, body) => (got.push(JSON.parse(open(key, 'pc1', body))), [200, { ok: true }]))
+  const host = await serve(t, (_, body) => (got.push(JSON.parse(open(key, 'pc1', body))), [200, ack(body)]))
   const state = { id: 'pc1', name: 'PC', devices: [device('a', host), device('b', '127.0.0.1:1')] }
   const results = await sendAll(state, { title: 'T', text: 'Ñ', level: 'warn' }, { search: false })
   assert.deepEqual(results.map(r => r.ok), [true, false])
   assert.equal(got[0].text, 'Ñ')
   assert.ok(got[0].id && got[0].at > 1e12)
+})
+
+test('a stranger that answers 200 has not taken the notice', async t => {
+  const host = await serve(t, () => [200, { ok: true }])
+  const [result] = await sendAll({ id: 'pc1', devices: [device('a', host)] }, { text: 'x' }, { search: false })
+  assert.equal(result.ok, false)
+})
+
+test('failing to save a new address does not hide that the notice arrived', async t => {
+  const host = await serve(t, (_, body) => [200, ack(body)])
+  const [result] = await sendAll({ id: 'pc1', devices: [device('a', '127.0.0.1:1')] }, { text: 'x' }, { find: async () => [host], moved: () => { throw new Error('disk full') } })
+  assert.equal(result.ok, true)
 })
 
 test('a device that refuses says to pair again', async t => {
@@ -45,11 +60,12 @@ test('a device that refuses says to pair again', async t => {
 
 test('pairing stores the device only after both sides confirm', async t => {
   const file = home(t), ecdh = createECDH('prime256v1'), pub = ecdh.generateKeys(), nonce = randomBytes(16)
-  let pcPub, agreed, polls = 0
+  let pcPub, agreed, polls = 0, dropped = false
   const host = await serve(t, (url, body) => {
+    if (url === '/pair/finish' && !dropped) return (dropped = true), undefined
     if (url === '/pair/hello') {
       pcPub = Buffer.from(body.pub, 'base64url')
-      return [200, { name: 'Tele', pub: pub.toString('base64url'), commit: commitment(nonce, pub, pcPub).toString('base64url') }]
+      return [200, { name: 'Tele\x1b[2J\x1b[H 123 456\n', pub: pub.toString('base64url'), commit: commitment(nonce, pub, pcPub).toString('base64url') }]
     }
     if (url === '/pair/nonce') {
       agreed = derive(ecdh.computeSecret(pcPub), pcPub, pub, Buffer.from(body.nonce, 'base64url'), nonce)
@@ -60,8 +76,16 @@ test('pairing stores the device only after both sides confirm', async t => {
   })
   await assert.rejects(pair(file, host, async () => false, { pollMs: 5 }))
   assert.equal(load(file).devices.length, 0)
-  await pair(file, host, async code => code === agreed.code, { pollMs: 5 })
-  const [saved] = load(file).devices
+  let shown
+  await pair(file, host, async (code, name) => {
+    shown = name
+    save(file, { ...load(file), devices: [device('meanwhile', 'h')] })
+    return code === agreed.code
+  }, { pollMs: 5 })
+  assert.ok(!/\p{C}/u.test(shown))
+  assert.ok(dropped)
+  const [meanwhile, saved] = load(file).devices
+  assert.equal(meanwhile.name, 'meanwhile')
   assert.deepEqual([saved.id, saved.host, saved.key], ['d1', host, agreed.key.toString('base64url')])
   assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.ok(!readFileSync(file, 'utf8').includes('undefined'))

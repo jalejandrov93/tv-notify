@@ -1,6 +1,6 @@
 # Notify: brand redesign and phone delivery
 
-Status: approved on 2026-12-24. Not implemented yet.
+Status: approved on 2026-12-24. Phases 1 and 2 are implemented; phase 0 is being measured; phases 3 and 4 are pending.
 
 ## Intent
 
