@@ -5,6 +5,7 @@
   <img src="https://img.shields.io/badge/Android%20TV-5.0%2B-a3e635?labelColor=10130e" alt="Android TV 5.0 or newer">
   <img src="https://img.shields.io/badge/Node-22%2B-a3e635?labelColor=10130e" alt="Node 22 or newer">
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-a3e635?labelColor=10130e" alt="Claude Code plugin">
+  <a href="https://buymeacoffee.com/codedbyjav"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-codedbyjav-a3e635?labelColor=10130e&logo=buymeacoffee&logoColor=f1f4ec" alt="Buy me a coffee"></a>
 </p>
 
 # Notify
@@ -80,6 +81,10 @@ The wire format is in [`docs/superpowers/plans/2026-12-24-phase-2-pairing.md`](d
 (cd sender && node --test)
 claude plugin test plugin
 ```
+
+## Support
+
+If Notify saves you time, you can [buy me a coffee](https://buymeacoffee.com/codedbyjav). It helps me maintain it and finish the phone version.
 
 ## License
 
