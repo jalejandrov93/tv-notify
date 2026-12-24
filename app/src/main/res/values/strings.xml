@@ -13,6 +13,7 @@
     <string name="main_lan_unavailable">Red local: sin red</string>
     <string name="main_help">Elige un aviso y pulsa OK para verlo.</string>
     <string name="main_grant">adb shell appops set dev.alejandro.tvnotify SYSTEM_ALERT_WINDOW allow</string>
+    <string name="lan_stopped">Red local: el receptor está iniciando o detenido.</string>
     <string name="lan_port_busy">El puerto 8765 está ocupado. Reintentando.</string>
     <string name="main_allow">Permitir avisos en pantalla</string>
     <string name="main_allow_adb">Esta tele no tiene ese ajuste. Desde la PC, ejecuta:</string>

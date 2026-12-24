@@ -9,7 +9,10 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -46,6 +49,7 @@ final class LanServer {
     private final ThreadPoolExecutor mWorkers =
             new ThreadPoolExecutor(WORKERS, WORKERS, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(WAITING));
     private final ScheduledExecutorService mDeadlines = Executors.newSingleThreadScheduledExecutor();
+    private final Set<Socket> mOpen = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private volatile State mState = State.STOPPED;
     private volatile boolean mRunning;
     private volatile ServerSocket mSocket;
@@ -78,6 +82,7 @@ final class LanServer {
         if (mThread != null) mThread.interrupt();
         mWorkers.shutdownNow();
         mDeadlines.shutdownNow();
+        for (Socket socket : mOpen) closeQuietly(socket); // interrupting a worker does not end its read
     }
 
     private void run() {
@@ -111,6 +116,7 @@ final class LanServer {
     }
 
     private void accept(Socket socket) {
+        mOpen.add(socket); // before the pools: once they are shut down they refuse it, and it closes below
         try {
             ScheduledFuture<?> deadline = mDeadlines.schedule(() -> closeQuietly(socket), mDeadlineMs, TimeUnit.MILLISECONDS);
             mWorkers.execute(() -> {
@@ -120,12 +126,17 @@ final class LanServer {
                     // The client left or ran out of time; it already sees the closed connection.
                 } finally {
                     deadline.cancel(false);
-                    closeQuietly(socket);
+                    release(socket);
                 }
             });
         } catch (RejectedExecutionException full) {
-            closeQuietly(socket);
+            release(socket);
         }
+    }
+
+    private void release(Socket socket) {
+        mOpen.remove(socket);
+        closeQuietly(socket);
     }
 
     private void handleConnection(Socket socket) throws IOException {

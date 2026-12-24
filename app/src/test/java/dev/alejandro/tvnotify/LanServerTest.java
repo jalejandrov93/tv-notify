@@ -93,6 +93,23 @@ public class LanServerTest {
         }
     }
 
+    @Test public void stoppingClosesOpenConnectionsAtOnce() throws Exception {
+        int port = start(10_000);
+        try (Socket silent = open(port)) {
+            silent.getOutputStream().write('G');
+            Thread.sleep(200);
+            mServer.stop();
+            silent.setSoTimeout(1_500);
+            try {
+                assertEquals(-1, silent.getInputStream().read());
+            } catch (java.net.SocketTimeoutException stillOpen) {
+                throw new AssertionError("the connection is still open", stillOpen);
+            } catch (IOException reset) {
+                // closed with a reset: also closed
+            }
+        }
+    }
+
     @Test public void aBusyPortIsReportedAndRetried() throws Exception {
         ServerSocket other = new ServerSocket(0);
         int port = other.getLocalPort();

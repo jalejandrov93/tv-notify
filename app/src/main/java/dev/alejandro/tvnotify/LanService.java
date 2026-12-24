@@ -71,16 +71,28 @@ public class LanService extends Service {
     public void onDestroy() {
         mServer.stop();
         mServer = null;
+        publish(LanServer.State.STOPPED);
         stopForeground(true);
         super.onDestroy();
     }
 
     private void onState(LanServer.State state) {
+        if (mServer == null) return; // destroyed: a newer service may already be reporting
+        publish(state);
+        NotificationManager manager = (NotificationManager) getSystemService("notification");
+        if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+    }
+
+    private static void publish(LanServer.State state) {
         Log.i(TAG, "LAN server: " + state);
         sState = state;
         if (sStateListener != null) sStateListener.run();
-        NotificationManager manager = (NotificationManager) getSystemService("notification");
-        if (mServer != null && manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+    }
+
+    /** What to tell the person about the receiver. */
+    static int stateText() {
+        if (sState == LanServer.State.PORT_BUSY) return R.string.lan_port_busy;
+        return sState == LanServer.State.LISTENING ? R.string.lan_notification_text : R.string.lan_stopped;
     }
 
     private void createNotificationChannel() {
@@ -107,7 +119,7 @@ public class LanService extends Service {
         return builder
                 .setSmallIcon(R.drawable.ic_status)
                 .setContentTitle(getString(R.string.lan_notification_title))
-                .setContentText(getString(sState == LanServer.State.PORT_BUSY ? R.string.lan_port_busy : R.string.lan_notification_text))
+                .setContentText(getString(stateText()))
                 .setOngoing(true)
                 .build();
     }

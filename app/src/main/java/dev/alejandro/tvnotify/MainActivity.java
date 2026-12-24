@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private TextView mHelpView;
     private TextView mAllow;
     private LinearLayout mSamples;
+    private boolean mNoOverlayScreen; // opening it failed, so home shows the adb command instead
     private float mDensity;
 
     @Override
@@ -68,7 +69,7 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         boolean ready = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
-        boolean canAsk = !ready && overlaySettings().resolveActivity(getPackageManager()) != null;
+        boolean canAsk = !ready && !mNoOverlayScreen && overlaySettings().resolveActivity(getPackageManager()) != null;
         mStateView.setText(ready ? R.string.main_ready : R.string.main_not_ready);
         mStateView.setTextColor(ready ? Brand.PAPER : Brand.WARNING);
         if (!canAsk && mAllow.isFocused()) mSamples.getChildAt(0).requestFocus();
@@ -77,7 +78,7 @@ public class MainActivity extends Activity {
         else if (!canAsk) mHelpView.setText(getString(R.string.main_allow_adb) + "\n" + getString(R.string.main_grant));
         mHelpView.setVisibility(canAsk ? View.GONE : View.VISIBLE);
         String lan = findLanAddress();
-        if (LanService.state() == LanServer.State.PORT_BUSY) mLanView.setText(R.string.lan_port_busy);
+        if (LanService.state() != LanServer.State.LISTENING) mLanView.setText(LanService.stateText());
         else mLanView.setText(lan == null ? getString(R.string.main_lan_unavailable) : getString(R.string.main_lan, lan));
     }
 
@@ -90,6 +91,8 @@ public class MainActivity extends Activity {
             startActivity(overlaySettings());
         } catch (ActivityNotFoundException e) {
             Log.w(TAG, "This device has no overlay permission screen");
+            mNoOverlayScreen = true;
+            refresh();
         }
     }
 
