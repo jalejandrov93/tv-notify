@@ -167,8 +167,11 @@ export const register: Register = (on, options) => {
       if (ran.exitCode === 3 || ran.exitCode === 127) return { state: 'unpaired', via: '' }
       errors.push((ran.stdout.trim() || ran.stderr.trim() || `notify exited ${ran.exitCode}`).replace(/\n/g, '; '))
       return { state: 'failed', via: '' }
-    } catch {
-      return { state: 'unpaired', via: '' } // the command is not installed
+    } catch (err) {
+      const problem = err instanceof Error ? err.message : String(err)
+      if (/ENOENT|not found|no such file/i.test(problem)) return { state: 'unpaired', via: '' } // the command is not installed
+      errors.push(`notify: ${problem}`) // it may have hung with devices paired: never repeat the notice in the clear
+      return { state: 'failed', via: '' }
     }
   }
 
@@ -212,7 +215,7 @@ export const register: Register = (on, options) => {
     if (typeof input.text !== 'string' || input.text.trim() === '') return { deny: 'notify needs a non-empty text.' }
     const banner = { ...input, project: await projectOf(() => $.session.cwd()), options: undefined }
     const sent = await send((url, init) => $.http.fetch(url, init), ms => $.clock.sleep(ms), (argv, init) => $.process.run(argv, init), banner)
-    return 'via' in sent ? { result: `Shown on the TV (${sent.via}).` } : { result: sent.error, isError: true }
+    return 'via' in sent ? { result: `Notice sent (${sent.via}).` } : { result: sent.error, isError: true }
   })
 
   on('command.run', { command: 'tv' }, async ($, e) => {
@@ -220,7 +223,7 @@ export const register: Register = (on, options) => {
     if (parsed === undefined) return { text: 'Usage: /tv text, or /tv title | text' }
     const banner = { ...parsed, project: await projectOf(() => $.session.cwd()) }
     const sent = await send((url, init) => $.http.fetch(url, init), ms => $.clock.sleep(ms), (argv, init) => $.process.run(argv, init), banner)
-    return { text: 'error' in sent ? sent.error : `Sent to the TV: ${banner.title ? `${banner.title} — ` : ''}${banner.text}` }
+    return { text: 'error' in sent ? sent.error : `Notice sent (${sent.via}): ${banner.title ? `${banner.title} — ` : ''}${banner.text}` }
   })
 
   // What Claude Code waits for goes out by itself, and only encrypted: never over the open receiver or adb.

@@ -30,13 +30,6 @@ public class NoticeActivity extends PhoneActivity {
         show(saved == null);
     }
 
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        show(true);
-    }
-
     private void show(boolean fresh) {
         String id = getIntent().getStringExtra(ID);
         NoticeHistory history = NoticeInbox.get(this).history();
@@ -48,7 +41,6 @@ public class NoticeActivity extends PhoneActivity {
         history.markOpened(id);
         SystemNotifications.cancel(this, id);
         render(notice, history.before(notice), fresh);
-        scrollToTop();
         if (fresh && getIntent().getBooleanExtra(ANSWER, false)) {
             getIntent().removeExtra(ANSWER);
             openClaude();

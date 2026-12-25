@@ -267,3 +267,30 @@ test('several questions: the first one, and how many more', () => {
   expect(questionBanner([QUESTION, QUESTION, QUESTION])?.text).toBe('Base. Hay 2 preguntas más.')
   expect(questionBanner([])).toBe(undefined)
 })
+
+test('says what each device answered, never that the TV showed it when it did not', { options: { sender: 'notify' } }, async ($, on) => {
+  on('process.run', () => ({ value: { ...RAN, exitCode: 0, stdout: 'Tele: no responde\nCelular: enviado\n', stderr: '' } }))
+  const tool = await $.tool.call({ tool: 'mcp__tv-notify__notify', text: 'hola' })
+  expect(String(tool.result)).toBe('Notice sent (Tele: no responde; Celular: enviado).')
+  const command = await $.command.run({ command: 'tv', args: 'hola' } as Parameters<typeof $.command.run>[0])
+  expect(command.text).toBe('Notice sent (Tele: no responde; Celular: enviado): hola')
+})
+
+test('a command that hangs never sends a clear copy; a missing one falls back to the open receiver', { options: { sender: 'notify', device: '10.0.0.9:5555' } }, async ($, on) => {
+  mock.clock(on)
+  let problem = 'the command was still running after 30000 ms'
+  let posts = 0
+  on('http.fetch', () => {
+    posts++
+    return { value: { status: 200, ok: true, headers: {}, text: '{"ok":true}' } }
+  })
+  on('process.run', (_$, e) => {
+    if (e.argv[0] === 'notify') return { deny: problem }
+    return { value: DONE }
+  })
+  await $.tool.call({ tool: 'mcp__tv-notify__notify', text: 'secreto' })
+  expect(posts).toBe(0)
+  problem = 'Executable not found in $PATH: "notify"'
+  await $.tool.call({ tool: 'mcp__tv-notify__notify', text: 'hola' })
+  expect(posts).toBe(1)
+})

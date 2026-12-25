@@ -31,7 +31,6 @@ import java.util.TimeZone;
 /** The frame of every phone screen: a strip behind the status bar, content that scrolls and buttons that stay below. */
 abstract class PhoneActivity extends Activity {
     private View mStrip;
-    private ScrollView mScroll;
     LinearLayout content;
     LinearLayout footer;
 
@@ -42,11 +41,11 @@ abstract class PhoneActivity extends Activity {
         page.setBackgroundColor(getColor(R.color.phone_background));
         mStrip = new View(this);
         page.addView(mStrip, new LinearLayout.LayoutParams(-1, 0));
-        mScroll = new ScrollView(this);
-        mScroll.setFillViewport(true);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         content = column();
-        mScroll.addView(content);
-        page.addView(mScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        scroll.addView(content);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         footer = column();
         page.addView(footer, new LinearLayout.LayoutParams(-1, -2));
         page.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -72,10 +71,6 @@ abstract class PhoneActivity extends Activity {
         if (darkIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (!night() && Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         decor.setSystemUiVisibility(flags);
-    }
-
-    void scrollToTop() {
-        mScroll.scrollTo(0, 0);
     }
 
     @SuppressWarnings("deprecation") // the only way that also works on Android 7 to 10

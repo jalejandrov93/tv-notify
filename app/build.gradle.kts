@@ -9,7 +9,9 @@ plugins {
 val firebaseFile = File(System.getProperty("user.home"), ".config/notify/google-services.json")
 val firebase = if (firebaseFile.exists()) JsonSlurper().parse(firebaseFile) as Map<*, *> else null
 val firebaseProject = firebase?.get("project_info") as Map<*, *>?
-val firebaseClient = (firebase?.get("client") as List<*>?)?.first() as Map<*, *>?
+val firebaseClient = (firebase?.get("client") as List<*>?)?.map { it as Map<*, *> }?.firstOrNull {
+    ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>?)?.get("package_name") == "dev.alejandro.tvnotify"
+}
 val firebaseKey = (firebaseClient?.get("api_key") as List<*>?)?.first() as Map<*, *>?
 
 // Rebuilt from the installed APK (jadx) on 2026-11-04: the original source was lost.

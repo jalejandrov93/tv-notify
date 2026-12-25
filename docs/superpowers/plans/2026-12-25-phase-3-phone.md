@@ -20,3 +20,7 @@ Spec: `../specs/2026-12-24-notify-phone-and-brand-design.md`. The owner approved
 - [x] 4. Android: Firebase, `PushService`, inbox, system notifications, role split, target 36.
 - [x] 5. Screens: home, notice, permissions, pairing.
 - [ ] 6. Review, install on the TV, APK for the phone, README.
+
+## Review, 2026-12-25
+
+An independent review found no critical defect. Fixed: the broadcast action name, the plugin's wording when only one device took a notice, no clear copy after a hung command, back navigation between notices, the address given to each PC, the Firebase client chosen by package, and no transfer of keys to a new phone. Accepted: a permission request that arrives while a question is open is not sent apart; a generic TV box that reports itself as a phone gets the phone screens.

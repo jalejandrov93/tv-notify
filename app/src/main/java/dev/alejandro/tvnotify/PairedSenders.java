@@ -10,6 +10,7 @@ import java.util.List;
 /** The PCs that may send notices, in app-private storage that backups leave out. */
 final class PairedSenders implements NoticeGate.Senders, NoticeGate.Store, Router.PairedStore {
     private static final String SENDER = "sender.";
+    private static final String TOKEN_GIVEN = "token_given.";
     private static PairedSenders sInstance;
 
     private final SharedPreferences mPrefs;
@@ -46,7 +47,7 @@ final class PairedSenders implements NoticeGate.Senders, NoticeGate.Store, Route
     /** Forgets every PC. Unsigned notices stay refused. */
     void forgetAll() {
         SharedPreferences.Editor editor = mPrefs.edit();
-        for (String name : mPrefs.getAll().keySet()) if (name.startsWith(SENDER)) editor.remove(name);
+        for (String name : mPrefs.getAll().keySet()) if (name.startsWith(SENDER) || name.startsWith(TOKEN_GIVEN)) editor.remove(name);
         editor.apply();
     }
 
@@ -78,15 +79,18 @@ final class PairedSenders implements NoticeGate.Senders, NoticeGate.Store, Route
         mPrefs.edit().putString("token", token).apply();
     }
 
-    /** Remembers which address the PCs got when they were paired. */
-    void setTokenGiven(String token) {
-        mPrefs.edit().putString("token_given", token).apply();
+    /** Remembers which address that PC got when it was paired. */
+    void setTokenGiven(String pc, String token) {
+        mPrefs.edit().putString(TOKEN_GIVEN + pc, token).apply();
     }
 
-    /** True when Google changed the address after the pairing: the PCs still send to the old one. */
+    /** True when Google changed the address after a pairing: that PC still sends to the old one. */
     boolean tokenChanged() {
-        String given = mPrefs.getString("token_given", null);
-        return given != null && token() != null && !given.equals(token()) && !names().isEmpty();
+        if (token() == null) return false;
+        for (String name : mPrefs.getAll().keySet()) {
+            if (name.startsWith(TOKEN_GIVEN) && !token().equals(mPrefs.getString(name, null))) return true;
+        }
+        return false;
     }
 
     String seen() {

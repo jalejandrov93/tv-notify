@@ -31,6 +31,8 @@ Notices from your PC to your Android TV and your Android phone. One app for both
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+A generic TV box that Android reports as a phone or tablet opens the phone screens and does not show the banner.
+
 If your TV has no such setting:
 
 ```sh

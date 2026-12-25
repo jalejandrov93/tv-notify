@@ -68,7 +68,7 @@ public class PhonePairingActivity extends PhoneActivity {
         mPairing = new Pairing(senders.deviceId(), Brand.deviceName(this), "phone", SystemClock.elapsedRealtime(), token);
         Router router = mRouter = new Router(null, pc -> {
             if (!senders.add(pc)) return false;
-            senders.setTokenGiven(token);
+            senders.setTokenGiven(pc.id, token);
             return true;
         });
         router.open(mPairing);
