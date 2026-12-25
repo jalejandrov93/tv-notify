@@ -1,6 +1,6 @@
 # Notify: brand redesign and phone delivery
 
-Status: approved on 2026-12-24. Phases 1 and 2 are implemented; phase 0 is being measured; phases 3 and 4 are pending.
+Status: approved on 2026-12-24. Phases 1 and 2 are implemented; phase 0 ended early by the owner's decision (2026-12-25); the phone section was revised that day and awaits review; phases 3 and 4 are pending.
 
 ## Intent
 
@@ -102,7 +102,17 @@ Sizes for the 960x540 dp canvas. Never focusable or touchable.
 
 - One notification channel per level. `ok`, `warn` and `error` are high importance, so they pop up on screen; `info` is low and silent. (`ok` raised from default at the user's request, 2026-12-24.)
 - Android draws the notification. We provide the one-colour N, the title, the full text and Key as the large icon, or the cross for `error`.
-- Home: state, paired devices, today's notices, one main button "Enviar una prueba". An empty history shows Key asleep and how to pair.
+- Home, "pending first": the newest `warn` notice of the last 24 hours that has not been opened or answered fills a lime block with its question and "Responder". Today's other notices follow, newest first, then earlier days. Without a pending notice the list starts at the top. An empty history shows Key asleep and "Enviar una prueba".
+- Settings, from the home header: permissions, paired PCs, "Vincular una PC", "Enviar una prueba", About.
+- Notice screen: a field in the colour of the level fills the top, behind the status bar: ink for `ok`, lime for `warn`, red for `error`, sage for `info`. It holds the project, the level word, the title in Bricolage, the whole text, the time and how long it took to arrive. Key looks in from the right edge; for `error` the cross takes its place. Long text makes the field grow and the screen scroll.
+- Below the field: the options of a question, then "Antes en <project>" with up to three earlier notices of the same project. The main button stays in view at the bottom: "Responder en Claude" for a question, "Abrir en Claude" for the rest. `error` adds "Copiar el error".
+- The arrival time is shown only when the clocks of both devices give a value from 0 seconds to 28 days.
+
+### Answering Claude Code
+
+- The plugin sends a `warn` notice when Claude Code asks a question or waits for a permission. A question carries its options, each with label and description.
+- The envelope gains two optional fields: `project` (folder name, never the path) and `options`. Older receivers ignore them. When the notice does not fit, option descriptions are dropped first, then the text is shortened.
+- "Responder" opens the Claude app, or claude.ai/code in the browser if the app is not installed. The answer is given there, through Remote Control. Notify never sends an answer to the PC.
 
 ## Permissions
 
@@ -110,7 +120,9 @@ Sizes for the 960x540 dp canvas. Never focusable or touchable.
 | --- | --- | --- | --- |
 | Show over other apps | asked; if the TV has no such setting, the adb command is shown | not requested | system toast |
 | Notifications | not needed | asked from Android 13 | history only |
-| Battery exemption | not requested | not requested | not applicable: FCM wakes the device |
+| Battery exemption | not requested | asked with the Android dialog, after notifications | notices may be late; home says so |
+
+The exemption keeps the app's network access while the phone sleeps; high priority is what wakes it. Some manufacturers add their own "autostart" switch, with no common Android request: the permissions screen explains it and opens the app's settings.
 
 Each request follows a screen that explains it and is triggered by a button. Refusing never blocks the app; home shows what is off and a way to turn it on.
 
@@ -123,7 +135,7 @@ Each request follows a screen that explains it and is triggered by a button. Ref
 
 Each phase ends usable and gets its own review.
 
-0. **Proof, throwaway.** A minimal app receives FCM on the real phone, locked overnight, on Wi-Fi and on mobile data. Record the delay of each message. If `warn` messages do not arrive promptly, stop and revisit delivery.
+0. **Proof, throwaway.** Ended on 2026-12-25: real messages arrived on Wi-Fi and on mobile data; the overnight run was dropped by the owner in favour of the battery exemption and the arrival time shown on each notice. Original scope: A minimal app receives FCM on the real phone, locked overnight, on Wi-Fi and on mobile data. Record the delay of each message. If `warn` messages do not arrive promptly, stop and revisit delivery.
 1. **Brand and banner on the TV.** Name, mark, tokens, fonts, Asomada, TV home, receiver fixes.
 2. **Pairing and sender.** Envelope, pairing, `notify` command, TV on paired senders, plugin through the command.
 3. **Phone.** Role detection, permissions, FCM, notifications, home, history.
@@ -135,10 +147,12 @@ Each phase ends usable and gets its own review.
 - The same envelope and pairing vectors run in Java and Node, so both sides agree.
 - Sender: one device failing, all failing, expired access token, unregistered token.
 - TV, with permission before installing: four levels, long title, two in a row, animations off, D-pad, no focus theft, `dumpsys gfxinfo` against the 2026-12-22 result.
-- Phone: permission granted and refused, locked, Do Not Disturb, airplane mode and back, restart, large font, dark and light.
+- Phone: home with and without a pending notice, a question with options at the size limit, a notice without project, Claude installed and not installed; permission granted and refused, locked, Do Not Disturb, airplane mode and back, restart, large font, dark and light.
 - APK size before and after Firebase is measured and reported.
 
-## To verify during phase 0
+## To verify
+
+- Whether "Responder" can open the exact conversation or only the Claude app, on the real phone.
 
 - The least-privileged role that can send. (The payload limit is confirmed: 4096 bytes, keys and values included.)
 - That the adb shell can still reach `NotifyReceiver` behind the chosen permission on the TV's Android 11.
