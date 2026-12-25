@@ -1,5 +1,5 @@
-import { expect, test } from 'claude-code/testing'
-import { broadcastCommand, lanBody, parseTvArgs } from './register'
+import { expect, mock, test } from 'claude-code/testing'
+import { broadcastCommand, lanBody, parseTvArgs, questionBanner } from './register'
 
 const RAN = { isStdoutTruncated: false, isStderrTruncated: false }
 const DONE = { ...RAN, exitCode: 0, stdout: 'Broadcasting: Intent { ... }\nBroadcast completed: result=0\n', stderr: '' }
@@ -195,4 +195,75 @@ test('says how to start when there is no TV', { options: { sender: '', device: '
   const out = await $.tool.call({ tool: 'mcp__tv-notify__notify', text: 'x' })
   expect(out.isError).toBe(true)
   expect(JSON.stringify(out)).toContain('notify pair')
+})
+
+const QUESTION = { question: '¿Qué base uso?', header: 'Base', multiSelect: false, options: [{ label: 'Postgres', description: 'Ya se usa' }, { label: 'SQLite', description: '' }] }
+type Body = Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>
+/** Starts a question that stays open until [answer] is called. */
+const openQuestion = ($: Parameters<Body>[0], on: Parameters<Body>[1]) => {
+  const calls: string[][] = []
+  let answer = () => {}
+  on('process.run', (_$, e) => {
+    calls.push([...e.argv])
+    return { value: { ...RAN, exitCode: 0, stdout: 'Celular: enviado\n', stderr: '' } }
+  })
+  on('session.cwd', () => ({ value: '/home/me/code/demo' }))
+  on('classic.Notification', () => ({}))
+  on('tool.call', { tool: 'AskUserQuestion' }, () => new Promise(resolve => { answer = () => resolve({ result: 'Postgres' }) }))
+  const done = $.tool.call({ tool: 'AskUserQuestion', questions: [QUESTION] } as Parameters<typeof $.tool.call>[0])
+  return { calls, done, answer: () => answer() }
+}
+
+test('a question left open for ten seconds goes out with its options', { options: { sender: 'notify' } }, async ($, on) => {
+  const clock = mock.clock(on)
+  const { calls, done, answer } = openQuestion($, on)
+  await clock.advance(9_000)
+  expect(calls.length).toBe(0)
+  await clock.advance(1_500)
+  await clock.settle()
+  expect(calls.length).toBe(1)
+  const argv = calls[0] ?? []
+  expect(argv.slice(0, 6)).toEqual(['notify', 'send', '--title', '¿Qué base uso?', '--level', 'warn'])
+  expect(argv.filter((_, i) => argv[i - 1] === '--option')).toEqual(['Postgres\tYa se usa', 'SQLite'])
+  expect(argv.filter((_, i) => argv[i - 1] === '--project')).toEqual(['demo'])
+  expect(argv.slice(-2)).toEqual(['--', 'Base'])
+  await $.classic.Notification({ message: 'Claude needs your attention', notification_type: 'permission_prompt' })
+  await clock.advance(10)
+  await clock.settle()
+  expect(calls.length).toBe(1)
+  answer()
+  await done
+})
+
+test('a question answered at once sends nothing', { options: { sender: 'notify' } }, async ($, on) => {
+  const clock = mock.clock(on)
+  const { calls, done, answer } = openQuestion($, on)
+  await clock.advance(3_000)
+  answer()
+  await done
+  await clock.advance(20_000)
+  expect(calls.length).toBe(0)
+})
+
+test('a permission that waits is sent; other notifications are not', { options: { sender: 'notify' } }, async ($, on) => {
+  const clock = mock.clock(on)
+  on('classic.Notification', () => ({}))
+  const calls: string[][] = []
+  on('process.run', (_$, e) => {
+    calls.push([...e.argv])
+    return { value: { ...RAN, exitCode: 0, stdout: '', stderr: '' } }
+  })
+  await $.classic.Notification({ message: 'Claude is waiting for your input', notification_type: 'idle_prompt' })
+  expect(calls.length).toBe(0)
+  await $.classic.Notification({ message: 'Claude needs your permission to use Bash', notification_type: 'permission_prompt' })
+  await clock.advance(10)
+  await clock.settle()
+  expect(calls.length).toBe(1)
+  expect(calls[0]).toContain('Claude necesita un permiso')
+  expect(calls[0]?.at(-1)).toBe('Claude needs your permission to use Bash')
+})
+
+test('several questions: the first one, and how many more', () => {
+  expect(questionBanner([QUESTION, QUESTION, QUESTION])?.text).toBe('Base. Hay 2 preguntas más.')
+  expect(questionBanner([])).toBe(undefined)
 })

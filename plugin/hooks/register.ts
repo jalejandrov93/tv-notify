@@ -6,7 +6,16 @@ export type Banner = {
   text: string
   level?: 'ok' | 'info' | 'warn' | 'error'
   seconds?: number
+  /** Folder name of the session, never its path. */
+  project?: string
+  /** What the person can choose, one `label<TAB>description` each. Only paired devices get them. */
+  options?: string[]
 }
+
+type Question = { question: string; header?: string; options?: { label: string; description?: string }[] }
+
+/** How long a question may stay open before it goes to the devices: whoever is at the PC answers sooner. */
+const QUESTION_WAIT_MS = 10_000
 
 const LEVELS = ['ok', 'info', 'warn', 'error'] as const
 
@@ -45,6 +54,27 @@ export function parseTvArgs(args: string): Banner | undefined {
   const text = raw.slice(bar + 1).trim()
   return text === '' ? { text: title, level: 'info' } : { title, text, level: 'info' }
 }
+
+/** The notice for an open AskUserQuestion: the first question, its options, and how many more there are. */
+export function questionBanner(questions: readonly Question[]): Banner | undefined {
+  const [first, ...more] = questions
+  if (first === undefined || typeof first.question !== 'string') return undefined
+  const context = [
+    first.question.length > 200 ? first.question : first.header,
+    more.length === 1 ? 'Hay otra pregunta más.' : more.length > 1 ? `Hay ${more.length} preguntas más.` : undefined,
+  ].filter(part => part !== undefined && part !== '')
+  return {
+    title: first.question,
+    text: context.join('. ') || 'Claude espera tu respuesta',
+    level: 'warn',
+    options: (first.options ?? []).map(o => (o.description ? `${o.label}\t${o.description}` : o.label)),
+  }
+}
+
+const folder = (path: string) => path.split(/[\\/]/).filter(part => part !== '').at(-1) ?? ''
+
+/** The session's folder name. A notice goes out without it when the session does not say. */
+const projectOf = (cwd: () => Promise<string>) => cwd().then(folder, () => undefined)
 
 export const register: Register = (on, options) => {
   // The TV answers on cable or, when it switches to Wi-Fi, on another address: try each in order.
@@ -129,6 +159,8 @@ export const register: Register = (on, options) => {
     if (sender === '') return { state: 'unpaired', via: '' }
     const argv = [sender, 'send', '--title', banner.title?.trim() || 'Claude Code', '--level', banner.level ?? 'info', '--app', 'Claude Code']
     if (banner.seconds !== undefined) argv.push('--seconds', String(Math.round(banner.seconds)))
+    if (banner.project) argv.push('--project', banner.project)
+    for (const option of banner.options ?? []) argv.push('--option', option)
     try {
       const ran = await run([...argv, '--', banner.text], { timeoutMs: 30_000 })
       if (ran.exitCode === 0) return { state: 'sent', via: ran.stdout.trim().replace(/\n/g, '; ') }
@@ -178,14 +210,41 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'mcp__tv-notify__notify' }, async ($, e) => {
     const input = e as unknown as Banner
     if (typeof input.text !== 'string' || input.text.trim() === '') return { deny: 'notify needs a non-empty text.' }
-    const sent = await send((url, init) => $.http.fetch(url, init), ms => $.clock.sleep(ms), (argv, init) => $.process.run(argv, init), input)
+    const banner = { ...input, project: await projectOf(() => $.session.cwd()), options: undefined }
+    const sent = await send((url, init) => $.http.fetch(url, init), ms => $.clock.sleep(ms), (argv, init) => $.process.run(argv, init), banner)
     return 'via' in sent ? { result: `Shown on the TV (${sent.via}).` } : { result: sent.error, isError: true }
   })
 
   on('command.run', { command: 'tv' }, async ($, e) => {
-    const banner = parseTvArgs(e.args)
-    if (banner === undefined) return { text: 'Usage: /tv text, or /tv title | text' }
+    const parsed = parseTvArgs(e.args)
+    if (parsed === undefined) return { text: 'Usage: /tv text, or /tv title | text' }
+    const banner = { ...parsed, project: await projectOf(() => $.session.cwd()) }
     const sent = await send((url, init) => $.http.fetch(url, init), ms => $.clock.sleep(ms), (argv, init) => $.process.run(argv, init), banner)
     return { text: 'error' in sent ? sent.error : `Sent to the TV: ${banner.title ? `${banner.title} — ` : ''}${banner.text}` }
+  })
+
+  // What Claude Code waits for goes out by itself, and only encrypted: never over the open receiver or adb.
+  let openQuestions = 0
+
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    const banner = questionBanner((e as unknown as { questions?: Question[] }).questions ?? [])
+    if (banner === undefined) return next(e)
+    const project = await projectOf(() => $.session.cwd())
+    const timer = $.clock.after(QUESTION_WAIT_MS, () => void sendPaired((argv, init) => $.process.run(argv, init), { ...banner, project }, []))
+    openQuestions++
+    try {
+      return await next(e)
+    } finally {
+      openQuestions--
+      timer.cancel()
+    }
+  })
+
+  on('classic.Notification', async ($, e, next) => {
+    if (e.notification_type === 'permission_prompt' && openQuestions === 0) {
+      const banner: Banner = { title: 'Claude necesita un permiso', text: e.message, level: 'warn', project: folder(e.cwd) }
+      $.clock.after(1, () => void sendPaired((argv, init) => $.process.run(argv, init), banner, []))
+    }
+    return next(e)
   })
 }
