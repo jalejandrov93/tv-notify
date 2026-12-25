@@ -14,9 +14,9 @@ Spec: `../specs/2026-12-24-notify-phone-and-brand-design.md`. The owner approved
 
 ## Tasks
 
-- [ ] 1. Sender: `fcm.mjs`, phones in `sendAll`, `--project`, `--option`, trimming order.
-- [ ] 2. Plugin: questions and permission waits, project name.
-- [ ] 3. Pure Java: `Notice` in the gate's result, `NoticeHistory`, pairing with a token, LAN address choice.
-- [ ] 4. Android: Firebase, `PushService`, inbox, system notifications, role split, target 36.
-- [ ] 5. Screens: home, notice, permissions, pairing.
+- [x] 1. Sender: `fcm.mjs`, phones in `sendAll`, `--project`, `--option`, trimming order.
+- [x] 2. Plugin: questions and permission waits, project name.
+- [x] 3. Pure Java: `Notice` in the gate's result, `NoticeHistory`, pairing with a token, LAN address choice.
+- [x] 4. Android: Firebase, `PushService`, inbox, system notifications, role split, target 36.
+- [x] 5. Screens: home, notice, permissions, pairing.
 - [ ] 6. Review, install on the TV, APK for the phone, README.

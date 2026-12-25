@@ -1,6 +1,6 @@
 # Notify: brand redesign and phone delivery
 
-Status: approved on 2026-12-24. Phases 1 and 2 are implemented; phase 0 ended early by the owner's decision (2026-12-25); the phone section was revised that day and awaits review; phases 3 and 4 are pending.
+Status: approved on 2026-12-24. Phases 1 and 2 are implemented; phase 0 ended early by the owner's decision (2026-12-25); the revised phone section was approved that day and phase 3 is implemented, pending a check on the real phone; phase 4 is pending.
 
 ## Intent
 
