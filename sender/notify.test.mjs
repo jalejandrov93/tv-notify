@@ -72,7 +72,7 @@ test('pairing stores the device only after both sides confirm', async t => {
       return [200, { nonce: nonce.toString('base64url') }]
     }
     assert.match(JSON.parse(open(agreed.key, 'pc', body)).id, /^[0-9a-f]{16}$/)
-    return ++polls < 2 ? [202, { waiting: true }] : [200, seal(agreed.key, 'device', JSON.stringify({ id: 'd1', name: 'Tele', kind: 'tv' }))]
+    return ++polls < 2 ? [202, { waiting: true }] : [200, seal(agreed.key, 'device', JSON.stringify({ id: 'd1', name: 'Tele', kind: 'phone', token: 'tok' }))]
   })
   await assert.rejects(pair(file, host, async () => false, { pollMs: 5 }))
   assert.equal(load(file).devices.length, 0)
@@ -86,7 +86,7 @@ test('pairing stores the device only after both sides confirm', async t => {
   assert.ok(dropped)
   const [meanwhile, saved] = load(file).devices
   assert.equal(meanwhile.name, 'meanwhile')
-  assert.deepEqual([saved.id, saved.host, saved.key], ['d1', host, agreed.key.toString('base64url')])
+  assert.deepEqual([saved.id, saved.host, saved.key, saved.token], ['d1', host, agreed.key.toString('base64url'), 'tok'])
   assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.ok(!readFileSync(file, 'utf8').includes('undefined'))
 })
@@ -103,4 +103,30 @@ test('arguments', () => {
   assert.throws(() => parseArgs(['--level', 'rojo', 'x']))
   assert.throws(() => parseArgs(['--nope', 'x']))
   assert.throws(() => parseArgs([]))
+})
+
+test('a phone gets the sealed notice through Google, beside the TV', async t => {
+  const host = await serve(t, (_, body) => [200, ack(body)])
+  const pushed = []
+  const phone = { ...device('Celular', '127.0.0.1:1'), kind: 'phone', token: 'tok' }
+  const push = async (...args) => { pushed.push(args) }
+  const results = await sendAll({ id: 'pc1', devices: [device('Tele', host), phone] }, { text: 'hola', level: 'warn', project: 'demo' }, { search: false, push })
+  assert.deepEqual(results.map(r => [r.name, r.ok]), [['Tele', true], ['Celular', true]])
+  const [token, envelope, level] = pushed[0]
+  assert.deepEqual([token, level], ['tok', 'warn'])
+  const notice = JSON.parse(open(key, 'pc1', envelope))
+  assert.deepEqual([notice.text, notice.project], ['hola', 'demo'])
+})
+
+test('a phone that Google refuses does not stop the TV', async t => {
+  const host = await serve(t, (_, body) => [200, ack(body)])
+  const phone = { ...device('Celular', ''), kind: 'phone', token: 'tok' }
+  const results = await sendAll({ id: 'pc1', devices: [phone, device('Tele', host)] }, { text: 'hola' }, { search: false, push: async () => 'hay que vincularlo de nuevo' })
+  assert.deepEqual(results.map(r => r.ok), [false, true])
+  assert.match(results[0].error, /vincularlo/)
+})
+
+test('project and options are parsed; an option cannot break the list', () => {
+  const read = parseArgs(['--project', 'demo', '--option', 'Postgres\tYa se usa', '--option', 'SQL\nite', '--', 'hola'])
+  assert.deepEqual(read, { project: 'demo', options: 'Postgres\tYa se usa\nSQL ite', text: 'hola' })
 })

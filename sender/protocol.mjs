@@ -43,12 +43,14 @@ export async function agree(post, name) {
   return { ...derive(ecdh.computeSecret(devicePub), pub, devicePub, nonce, deviceNonce), deviceName: cleanName(hello.name) }
 }
 
-/** Shortens the text so that the sealed notice fits in [limit] bytes, whole characters only. */
+/** Makes the sealed notice fit in [limit] bytes: option descriptions go first, then the end of the text. */
 export function sealNotice(key, from, notice, limit = 3800) {
   const chars = [...new Intl.Segmenter('es').segment(notice.text)].map(s => s.segment)
   const attempt = n => seal(key, from, JSON.stringify({ ...notice, text: n === chars.length ? notice.text : chars.slice(0, n).join('').trimEnd() + '…' }))
   const fits = n => JSON.stringify(attempt(n)).length <= limit
   if (fits(chars.length)) return attempt(chars.length)
+  if (notice.options?.includes('\t')) return sealNotice(key, from, { ...notice, options: notice.options.replace(/\t.*/g, '') }, limit)
+  if (notice.options && !fits(0)) return sealNotice(key, from, { ...notice, options: undefined }, limit)
   let low = 0, high = chars.length
   while (low < high - 1) {
     const middle = (low + high) >> 1

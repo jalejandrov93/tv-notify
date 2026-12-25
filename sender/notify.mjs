@@ -7,14 +7,17 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { pusher } from './fcm.mjs'
 import { agree, cleanName, open, seal, sealNotice } from './protocol.mjs'
 
-const FILE = join(process.env.NOTIFY_HOME ?? join(homedir(), '.config/notify'), 'devices.json')
+const HOME = process.env.NOTIFY_HOME ?? join(homedir(), '.config/notify')
+const FILE = join(HOME, 'devices.json')
 const PORT = 8765
 const LEVELS = ['ok', 'info', 'warn', 'error']
 const HELP = `notify pair [dirección]       vincula una tele o un celular que muestre la pantalla «Vincular»
 notify send [opciones] texto  envía un aviso a todos los equipos vinculados
     --title T  --level ok|info|warn|error  --seconds N  --app NOMBRE
+    --project CARPETA  --option OPCIÓN (repetible; un tabulador separa su descripción)
 notify devices                lista los equipos vinculados
 notify forget NOMBRE          olvida un equipo en esta PC`
 
@@ -46,8 +49,12 @@ export function parseArgs(args) {
     if (args[i] === '--') { words.push(...args.slice(i + 1)); break }
     if (!args[i].startsWith('--')) { words.push(args[i]); continue }
     const name = args[i].slice(2), value = args[++i]
-    if (!['title', 'level', 'seconds', 'app'].includes(name) || value === undefined) throw new Error(`Opción desconocida o sin valor: --${name}`)
-    out[name] = name === 'seconds' ? Number(value) : value
+    if (!['title', 'level', 'seconds', 'app', 'project', 'option'].includes(name) || value === undefined) throw new Error(`Opción desconocida o sin valor: --${name}`)
+    if (name === 'option') {
+      const [label, ...rest] = value.split('\t').map(part => part.replace(/\s+/g, ' ').trim())
+      const line = [label.slice(0, 80), rest.join(' ').trim()].filter(part => part !== '').join('\t')
+      if (label !== '') out.options = out.options === undefined ? line : `${out.options}\n${line}`
+    } else out[name] = name === 'seconds' ? Number(value) : value
   }
   if (out.level !== undefined && !LEVELS.includes(out.level)) throw new Error(`Nivel desconocido: ${out.level}. Usa ${LEVELS.join(', ')}.`)
   if (out.seconds !== undefined && !Number.isInteger(out.seconds)) throw new Error('--seconds necesita un número entero.')
@@ -99,7 +106,7 @@ export async function pair(file, host, confirm, { pollMs = 1_000 } = {}) {
     })
     if (answer?.status === 200) {
       const device = JSON.parse(open(agreed.key, 'device', answer.body))
-      const saved = { id: device.id, name: cleanName(device.name), kind: device.kind, host, key: agreed.key.toString('base64url') }
+      const saved = { id: device.id, name: cleanName(device.name), kind: device.kind, host, key: agreed.key.toString('base64url'), ...(device.token ? { token: device.token } : {}) }
       update(file, devices => [...devices.filter(d => d.id !== device.id), saved])
       return saved
     }
@@ -109,11 +116,15 @@ export async function pair(file, host, confirm, { pollMs = 1_000 } = {}) {
 }
 
 /** Sends one notice to every device at the same time. One failing never delays or cancels another. */
-export function sendAll(state, notice, { search: canSearch = true, find = search, moved = () => {} } = {}) {
+export function sendAll(state, notice, { search: canSearch = true, find = search, moved = () => {}, push = pusher(() => JSON.parse(readFileSync(join(HOME, 'service-account.json'), 'utf8'))) } = {}) {
   const full = { id: randomUUID(), at: Date.now(), ...notice, title: (notice.title?.trim() || 'Aviso').slice(0, 200) }
   return Promise.all(state.devices.map(async device => {
     const key = Buffer.from(device.key, 'base64url')
     const body = sealNotice(key, state.id, full)
+    if (device.kind === 'phone') {
+      const error = device.token ? await push(device.token, body, full.level) : 'no tiene token: hay que vincularlo de nuevo'
+      return { name: device.name, ok: error === undefined, error }
+    }
     const receipt = answer => {
       try {
         return JSON.parse(open(key, 'device', answer)).id === full.id
@@ -153,8 +164,10 @@ async function main([command, ...args]) {
       const local = Object.values(networkInterfaces()).flat().filter(n => n.family === 'IPv4' && !n.internal).map(n => n.address)
       console.log('Buscando equipos en la red…')
       const found = await search([...state.devices.map(d => d.host), ...local])
-      if (found.length !== 1) throw new Error(found.length ? `Hay varios: ${found.join(', ')}. Ejecuta: notify pair DIRECCIÓN` : 'No se encontró ninguno. Usa el comando que muestra la pantalla del equipo.')
-      host = found[0]
+      const fresh = found.filter(h => !state.devices.some(d => d.host === h)) // a TV that is already paired always answers
+      const candidates = fresh.length > 0 ? fresh : found
+      if (candidates.length !== 1) throw new Error(found.length ? `Hay varios: ${candidates.join(', ')}. Ejecuta: notify pair DIRECCIÓN` : 'No se encontró ninguno. Usa el comando que muestra la pantalla del equipo.')
+      host = candidates[0]
     }
     const device = await pair(FILE, host, async (code, name) => {
       const input = createInterface({ input: process.stdin, output: process.stdout })
@@ -179,7 +192,7 @@ async function main([command, ...args]) {
     return results.some(r => r.ok) ? 0 : 1
   }
   if (command === 'devices') {
-    console.log(state.devices.map(d => `${d.name} (${d.kind}, ${d.host})`).join('\n') || 'No hay equipos vinculados.')
+    console.log(state.devices.map(d => (d.kind === 'phone' ? `${d.name} (celular, por internet)` : `${d.name} (tele, ${d.host})`)).join('\n') || 'No hay equipos vinculados.')
     return 0
   }
   if (command === 'forget') {

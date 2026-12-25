@@ -63,3 +63,13 @@ test('a long text is shortened to fit, without broken characters', () => {
   assert.equal(text.slice(0, -1).replaceAll('👩‍💻', '').replaceAll('ñ', ''), '')
   assert.equal(JSON.parse(open(key, 'pc1', sealNotice(key, 'pc1', { ...notice, text: 'corto' }))).text, 'corto')
 })
+
+test('a question loses its option descriptions before its text', () => {
+  const notice = { id: '1', at: 1, title: 'T', text: 'x'.repeat(1500), level: 'warn', options: `A\t${'d'.repeat(900)}\nB\t${'e'.repeat(900)}` }
+  const read = n => JSON.parse(open(key, 'pc1', sealNotice(key, 'pc1', n)))
+  assert.equal(read({ ...notice, text: 'corto' }).options.includes('\t'), true)
+  assert.deepEqual([read(notice).options, read(notice).text], ['A\nB', notice.text])
+  const long = read({ ...notice, text: 'x'.repeat(9000) })
+  assert.equal(long.options, 'A\nB')
+  assert.ok(long.text.endsWith('…'))
+})
