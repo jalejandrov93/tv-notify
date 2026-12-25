@@ -88,4 +88,13 @@ public class NoticeHistoryTest {
         assertEquals(1, Notice.daysAgo(midnight - 1, midnight, zone));
         assertEquals(2, Notice.daysAgo(midnight - 24 * HOUR - 1, midnight, zone));
     }
+
+    @Test public void delaysReadNaturally() {
+        assertEquals("1\u00A0s", Notice.duration(200));
+        assertEquals("59\u00A0s", Notice.duration(59_400));
+        assertEquals("3\u00A0min", Notice.duration(3 * 60_000L + 5_000));
+        assertEquals("2\u00A0h", Notice.duration(2 * HOUR + 1));
+        assertEquals("1\u00A0día", Notice.duration(30 * HOUR));
+        assertEquals("3\u00A0días", Notice.duration(75 * HOUR));
+    }
 }

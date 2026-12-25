@@ -91,4 +91,13 @@ final class Notice {
     static int daysAgo(long at, long now, TimeZone zone) {
         return (int) (Math.floorDiv(now + zone.getOffset(now), DAY_MS) - Math.floorDiv(at + zone.getOffset(at), DAY_MS));
     }
+
+    static String duration(long ms) {
+        long seconds = Math.max(1, ms / 1000);
+        if (seconds < 60) return seconds + "\u00A0s";
+        if (seconds < 3600) return seconds / 60 + "\u00A0min";
+        if (seconds < 86_400) return seconds / 3600 + "\u00A0h";
+        long days = seconds / 86_400;
+        return days == 1 ? "1\u00A0día" : days + "\u00A0días";
+    }
 }

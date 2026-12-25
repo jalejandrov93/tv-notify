@@ -50,19 +50,30 @@ final class Brand {
 
     /** Key: a lime square of [size] centred at [cx, cy]. [gaze] moves the eyes, from -1 (left) to 1 (right). */
     static void drawKey(Canvas canvas, Paint paint, float cx, float cy, float size, float gaze) {
+        drawKey(canvas, paint, cx, cy, size, gaze, 1f, KEY);
+    }
+
+    /** [open] goes from 0, eyes closed, to 1. On a lime field Key is white. */
+    static void drawKey(Canvas canvas, Paint paint, float cx, float cy, float size, float gaze, float open, int color) {
         float u = size / 100f;
-        square(canvas, paint, cx, cy, size, KEY);
+        square(canvas, paint, cx, cy, size, color);
         paint.setColor(INK);
         float x = cx + gaze * 9f * u;
         for (int left : new int[]{-27, 13}) {
-            canvas.drawRoundRect(x + left * u, cy - 22 * u, x + (left + 14) * u, cy + 10 * u, 7 * u, 7 * u, paint);
+            float half = Math.max(3f, 16f * open) * u;
+            float middle = cy - 6 * u;
+            canvas.drawRoundRect(x + left * u, middle - half, x + (left + 14) * u, middle + half, Math.min(7 * u, half), Math.min(7 * u, half), paint);
         }
     }
 
     /** What stands in Key's place when something failed: Key never appears next to an error. */
     static void drawFailure(Canvas canvas, Paint paint, float cx, float cy, float size) {
+        drawFailure(canvas, paint, cx, cy, size, ERROR);
+    }
+
+    static void drawFailure(Canvas canvas, Paint paint, float cx, float cy, float size, int color) {
         float u = size / 100f;
-        square(canvas, paint, cx, cy, size, ERROR);
+        square(canvas, paint, cx, cy, size, color);
         paint.setColor(INK);
         paint.setStrokeWidth(13 * u);
         paint.setStrokeCap(Paint.Cap.ROUND);

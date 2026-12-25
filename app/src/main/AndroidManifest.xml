@@ -1,14 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- TV: the banner over other apps and the receiver on the local network. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Phone: system notifications that arrive while it sleeps. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <queries>
         <intent>
             <action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION"/>
             <data android:scheme="package"/>
         </intent>
+        <package android:name="com.anthropic.claude"/>
     </queries>
     <uses-feature
         android:name="android.software.leanback"
@@ -17,12 +24,14 @@
         android:name="android.hardware.touchscreen"
         android:required="false"/>
     <application
+        android:name=".NotifyApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:supportsRtl="true"
         android:banner="@drawable/banner">
+        <!-- One app, two homes: a TV opens MainActivity, a phone opens HomeActivity. -->
         <activity
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:label="@string/app_name"
@@ -31,9 +40,38 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity
+            android:theme="@style/Phone"
+            android:label="@string/app_name"
+            android:name=".HomeActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity
+            android:theme="@style/Phone"
+            android:label="@string/app_name"
+            android:name=".NoticeActivity"
+            android:parentActivityName=".HomeActivity"
+            android:launchMode="singleTop"
+            android:exported="false"/>
+        <activity
+            android:theme="@style/Phone"
+            android:label="@string/settings_title"
+            android:name=".SettingsActivity"
+            android:parentActivityName=".HomeActivity"
+            android:exported="false"/>
+        <activity
+            android:theme="@style/Phone"
+            android:label="@string/main_pair"
+            android:name=".PhonePairingActivity"
+            android:parentActivityName=".SettingsActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false"/>
         <activity
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:label="@string/main_pair"
@@ -52,7 +90,19 @@
             android:exported="false"/>
         <service
             android:name=".LanService"
-            android:exported="false"/>
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On a TV, receives notices that a paired PC sends over the local network."/>
+        </service>
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

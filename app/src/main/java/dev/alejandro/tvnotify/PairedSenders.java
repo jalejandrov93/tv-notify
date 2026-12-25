@@ -69,6 +69,26 @@ final class PairedSenders implements NoticeGate.Senders, NoticeGate.Store, Route
         return mPrefs.getBoolean("closed", false);
     }
 
+    /** The phone's current address in Firebase, or null before Google gives one. */
+    String token() {
+        return mPrefs.getString("token", null);
+    }
+
+    void setToken(String token) {
+        mPrefs.edit().putString("token", token).apply();
+    }
+
+    /** Remembers which address the PCs got when they were paired. */
+    void setTokenGiven(String token) {
+        mPrefs.edit().putString("token_given", token).apply();
+    }
+
+    /** True when Google changed the address after the pairing: the PCs still send to the old one. */
+    boolean tokenChanged() {
+        String given = mPrefs.getString("token_given", null);
+        return given != null && token() != null && !given.equals(token()) && !names().isEmpty();
+    }
+
     String seen() {
         return mPrefs.getString("seen", "");
     }

@@ -15,6 +15,7 @@ public class BootReceiver extends BroadcastReceiver {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(action) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             return;
         }
+        if (!NotifyApp.isTv(context)) return; // a phone never listens in the background
         try {
             LanService.start(context);
         } catch (Exception e) {

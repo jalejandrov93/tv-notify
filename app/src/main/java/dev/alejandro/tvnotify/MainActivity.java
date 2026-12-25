@@ -167,11 +167,16 @@ public class MainActivity extends Activity {
     }
 
     static String findLanAddress() {
+        return findLanAddress(".*");
+    }
+
+    /** The first IPv4 address of an interface whose name matches [names]. */
+    static String findLanAddress(String names) {
         try {
             Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
             while (interfaces != null && interfaces.hasMoreElements()) {
                 NetworkInterface networkInterface = interfaces.nextElement();
-                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
+                if (!networkInterface.isUp() || networkInterface.isLoopback() || !networkInterface.getName().matches(names)) {
                     continue;
                 }
                 Enumeration<InetAddress> addresses = networkInterface.getInetAddresses();

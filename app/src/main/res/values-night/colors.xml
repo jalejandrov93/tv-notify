@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="phone_background">#0E110C</color>
+    <color name="phone_surface">#20261C</color>
+    <color name="phone_text">#F1F4EC</color>
+    <color name="phone_soft">#AAB3A1</color>
+    <color name="phone_action">#A3E635</color>
+    <color name="phone_on_action">#10130E</color>
+    <color name="phone_dot">#10130E</color>
+    <color name="phone_focus">#A3E635</color>
+    <color name="phone_ok">#4ADE80</color>
+    <color name="phone_warn">#FBBF24</color>
+    <color name="phone_error">#F87171</color>
+    <color name="phone_field_ok">#263313</color>
+</resources>
