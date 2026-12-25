@@ -106,4 +106,18 @@ public class PairingTest {
         assertEquals(400, mPairing.handle("/pair/hello", "{\"name\":\"PC\"}", 1L).getStatus());
         agree(); // a malformed message does not spend the attempt
     }
+
+    @Test public void aPhoneGivesItsTokenOnlyInsideTheEnvelope() {
+        Pairing phone = new Pairing("aabbccddeeff0011", "Celular", "phone", 0L, "secret-token");
+        LanRequest.Result hello = phone.handle("/pair/hello", "{\"name\":\"PC\",\"pub\":\"" + Crypto.base64(mPcPub) + "\"}", 1L);
+        LanRequest.Result nonce = phone.handle("/pair/nonce", "{\"nonce\":\"" + Crypto.base64(mPcNonce) + "\"}", 2L);
+        byte[] pub = bytes(LanRequest.parse(hello.getBody()), "pub");
+        byte[] key = Crypto.derive(Crypto.secret(mPc, pub), mPcPub, pub, mPcNonce, bytes(LanRequest.parse(nonce.getBody()), "nonce")).key;
+        phone.confirm();
+        String done = phone.handle("/pair/finish", Envelope.seal(key, "pc", "{\"id\":\"" + PC_ID + "\",\"name\":\"PC\"}"), 3L).getBody();
+        for (String body : new String[]{hello.getBody(), nonce.getBody(), done}) assertEquals(-1, body.indexOf("secret-token"));
+        Map<String, Object> device = LanRequest.parse(Envelope.open(key, "device", done));
+        assertEquals("secret-token", device.get("token"));
+        assertEquals("phone", device.get("kind"));
+    }
 }

@@ -73,4 +73,10 @@ public class RouterTest {
         assertTrue(pairing.stored());
         assertEquals("PC [2J", pairing.paired().name);
     }
+
+    @Test public void aPhoneTakesNoNoticesOverTheNetwork() {
+        Router phone = new Router(null, pc -> true);
+        assertEquals(404, phone.handle("POST", "/notify", PLAIN, 0L, 0L).getStatus());
+        assertEquals(200, phone.handle("GET", "/health", "", 0L, 0L).getStatus());
+    }
 }

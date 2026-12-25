@@ -82,4 +82,13 @@ public class NoticeGateTest {
         assertEquals(403, refused.getStatus());
         assertNull(refused.toPayload());
     }
+
+    @Test public void onlyASealedNoticeGivesItsFields() {
+        LanRequest.Result open = mGate.notify("{\"text\":\"x\"}", NOW);
+        assertEquals(200, open.getStatus());
+        assertNull(open.sealedFields());
+        pair();
+        assertEquals("a", mGate.notify(notice("pc1", "a", NOW), NOW).sealedFields().get("id"));
+        assertNull(mGate.notify(notice("pc1", "a", NOW), NOW).sealedFields());
+    }
 }

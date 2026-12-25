@@ -55,7 +55,7 @@ final class NoticeGate {
         LanRequest.Result result = LanRequest.handle("POST", LanRequest.PATH_NOTIFY, plain);
         if (result.getStatus() != 200) return result;
         remember(seen, at);
-        return result.answering(receipt(key, id));
+        return result.answering(receipt(key, id)).sealed(notice);
     }
 
     /** Proves to the PC that the real device took the notice, not something else that answers on its address. */

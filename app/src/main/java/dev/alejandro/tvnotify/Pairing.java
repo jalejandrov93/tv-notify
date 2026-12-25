@@ -32,6 +32,7 @@ final class Pairing {
     private final String mId;
     private final String mName;
     private final String mKind;
+    private final String mToken;
     private final long mOpenedAt;
     private final KeyPair mKeys = Crypto.newKeyPair();
     private final byte[] mPub = Crypto.encode(mKeys);
@@ -45,6 +46,12 @@ final class Pairing {
     private boolean mStored;
 
     Pairing(String id, String name, String kind, long now) {
+        this(id, name, kind, now, null);
+    }
+
+    /** [token] is the address of a phone in Firebase; it only leaves encrypted. */
+    Pairing(String id, String name, String kind, long now, String token) {
+        mToken = token;
         mId = id;
         mName = name;
         mKind = kind;
@@ -136,6 +143,7 @@ final class Pairing {
             mPaired = new Paired(id, name.substring(0, Math.min(NAME_MAX, name.length())), mAgreed.key);
         }
         return LanRequest.Result.of(200, Envelope.seal(mAgreed.key, "device",
-                "{\"id\":\"" + mId + "\",\"name\":" + LanRequest.quote(mName) + ",\"kind\":\"" + mKind + "\"}"));
+                "{\"id\":\"" + mId + "\",\"name\":" + LanRequest.quote(mName) + ",\"kind\":\"" + mKind + "\""
+                        + (mToken == null ? "" : ",\"token\":" + LanRequest.quote(mToken)) + "}"));
     }
 }

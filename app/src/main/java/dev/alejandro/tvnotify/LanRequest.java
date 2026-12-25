@@ -272,6 +272,7 @@ public final class LanRequest {
     }
 
     public static final class Result {
+        private Map<String, Object> sealedFields;
         private final String app;
         private final String body;
         private final String level;
@@ -298,6 +299,17 @@ public final class LanRequest {
         /** The same notice with another answer; a null-text result shows nothing. */
         Result answering(String newBody) {
             return new Result(status, newBody, title, text, level, seconds, app);
+        }
+
+        /** Marks the notice as sent by a paired sender, with all its fields. */
+        Result sealed(Map<String, Object> fields) {
+            sealedFields = fields;
+            return this;
+        }
+
+        /** The fields of a new notice from a paired sender; null for anything else. */
+        Map<String, Object> sealedFields() {
+            return sealedFields;
         }
 
         static Result error(int status, String error) {

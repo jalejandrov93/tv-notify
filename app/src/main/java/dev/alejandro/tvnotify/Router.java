@@ -11,6 +11,7 @@ final class Router {
     private final PairedStore mStore;
     private Pairing mPairing;
 
+    /** Without a [gate] this device takes no notices over the network. */
     Router(NoticeGate gate, PairedStore store) {
         mGate = gate;
         mStore = store;
@@ -34,7 +35,7 @@ final class Router {
     LanRequest.Result handle(String method, String target, String body, long now, long uptime) {
         int query = target.indexOf('?');
         String path = query < 0 ? target : target.substring(0, query);
-        if ("POST".equals(method) && LanRequest.PATH_NOTIFY.equals(path)) return mGate.notify(body, now);
+        if (mGate != null && "POST".equals(method) && LanRequest.PATH_NOTIFY.equals(path)) return mGate.notify(body, now);
         if ("POST".equals(method) && path.startsWith("/pair/")) return pair(path, body, uptime);
         if ("GET".equals(method) && LanRequest.PATH_HEALTH.equals(path)) return LanRequest.handle(method, path, body);
         return LanRequest.Result.error(404, "not found");
